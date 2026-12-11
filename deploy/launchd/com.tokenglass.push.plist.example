@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>Label</key>
+  <string>dev.tokenglass.push</string>
+  <key>ProgramArguments</key>
+  <array>
+    <string>/usr/bin/python3</string>
+    <string>/path/to/TokenGlass/cli.py</string>
+    <string>push</string>
+    <string>--url</string>
+    <string>https://stats.example.com</string>
+    <string>--token-file</string>
+    <string>/path/to/.tokenglass.token</string>
+    <string>--machine-id</string>
+    <string>macbook-pro</string>
+    <string>--machine-label</string>
+    <string>MacBook Pro</string>
+    <string>--machine-icon</string>
+    <string>macbook</string>
+  </array>
+  <key>StartInterval</key>
+  <integer>600</integer>
+  <key>RunAtLoad</key>
+  <true/>
+  <key>StandardOutPath</key>
+  <string>/tmp/tokenglass-push.log</string>
+  <key>StandardErrorPath</key>
+  <string>/tmp/tokenglass-push.err</string>
+</dict>
+</plist>

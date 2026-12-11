@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en" data-tier="b" data-brand-theme="obsidian-cyan">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="color-scheme" content="light dark" />
+  <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F7F6F2" />
+  <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0D0F13" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0' y1='0' x2='1' y2='1'%3E%3Cstop offset='0%25' stop-color='%230ACDE7'/%3E%3Cstop offset='100%25' stop-color='%23F3B81B'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='%230D0F13'/%3E%3Cpolygon points='16,5 26,16 16,27 6,16' fill='none' stroke='url(%23g)' stroke-width='2.2' stroke-linejoin='round'/%3E%3Cpolygon points='16,10 21,16 16,22 11,16' fill='url(%23g)' fill-opacity='0.35'/%3E%3C/svg%3E" />
+  <script src="brand.config.js"></script>
+  <script>
+    try {
+      var savedScheme = localStorage.getItem("tokenglass-scheme");
+      if (savedScheme === "light" || savedScheme === "dark") {
+        document.querySelector('meta[name="color-scheme"]').content = savedScheme;
+      }
+      var savedPreset = localStorage.getItem("tokenglass-preset") || (window.TOKENGLASS_CONFIG && window.TOKENGLASS_CONFIG.defaultPreset);
+      if (savedPreset) {
+        document.documentElement.dataset.brandTheme = savedPreset;
+      }
+    } catch (e) {}
+  </script>
+  <title>TokenGlass · AI Token Telemetry</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Pure CSS + Vector SVG Optical Backdrop (Zero heavy bitmaps, zero SVG blur filters) -->
+  <div class="ambient-canvas" aria-hidden="true">
+    <div class="ambient-glow ambient-glow-a"></div>
+    <div class="ambient-glow ambient-glow-b"></div>
+    <svg class="ambient-svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMid slice" fill="none">
+      <defs>
+        <linearGradient id="tg-arc-grad" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" style="stop-color:var(--accent-primary);stop-opacity:0.32" />
+          <stop offset="52%" style="stop-color:var(--accent-primary);stop-opacity:0.06" />
+          <stop offset="100%" style="stop-color:var(--accent-secondary);stop-opacity:0.28" />
+        </linearGradient>
+        <linearGradient id="tg-beam-grad" x1="0" y1="0" x2="1" y2="0">
+          <stop offset="0%" style="stop-color:var(--accent-primary);stop-opacity:0" />
+          <stop offset="28%" style="stop-color:var(--accent-primary);stop-opacity:0.28" />
+          <stop offset="72%" style="stop-color:var(--accent-secondary);stop-opacity:0.26" />
+          <stop offset="100%" style="stop-color:var(--accent-secondary);stop-opacity:0" />
+        </linearGradient>
+      </defs>
+      <!-- Top-right orbital telemetry arcs -->
+      <circle cx="1310" cy="110" r="360" stroke="url(#tg-arc-grad)" stroke-width="1" />
+      <circle cx="1310" cy="110" r="245" stroke="currentColor" stroke-opacity="0.06" stroke-width="1" stroke-dasharray="4 8" />
+      <circle cx="1310" cy="110" r="4.5" style="fill:var(--accent-secondary);fill-opacity:0.55" />
+      <!-- Bottom-left counter-arc -->
+      <circle cx="120" cy="830" r="420" stroke="url(#tg-arc-grad)" stroke-width="1" />
+      <circle cx="120" cy="830" r="290" stroke="currentColor" stroke-opacity="0.05" stroke-width="1" stroke-dasharray="3 9" />
+      <!-- Optical ribbon vector sweep -->
+      <path d="M-80 340 C 310 170, 620 450, 990 255 C 1180 155, 1340 210, 1520 150" stroke="url(#tg-beam-grad)" stroke-width="1.3" />
+      <path d="M-80 368 C 320 202, 625 480, 1005 282 C 1190 185, 1350 236, 1520 180" stroke="url(#tg-beam-grad)" stroke-width="0.7" opacity="0.65" />
+      <!-- Horizon hairline -->
+      <line x1="0" y1="268" x2="1440" y2="268" stroke="url(#tg-beam-grad)" stroke-width="1" />
+      <!-- Precision architectural crosshairs -->
+      <g stroke="currentColor" stroke-opacity="0.16" stroke-width="1">
+        <path d="M84 62v12M78 68h12" />
+        <path d="M1356 62v12M1350 68h12" />
+        <path d="M84 826v12M78 832h12" />
+        <path d="M1356 826v12M1350 832h12" />
+      </g>
+      <circle cx="1018" cy="268" r="2.6" style="fill:var(--accent-secondary);fill-opacity:0.65" />
+      <circle cx="412" cy="268" r="2.6" style="fill:var(--accent-primary);fill-opacity:0.65" />
+    </svg>
+  </div>
+
+  <div class="app-shell">
+    <!-- Top Liquid Glass Header & Multi-Dimensional Filters -->
+    <header class="topbar lg" data-lg="l">
+      <div class="topbar-head">
+        <div class="title-block">
+          <div class="brand-eyebrow">
+            <svg class="brand-prism" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <defs>
+                <linearGradient id="prism-grad" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" style="stop-color:var(--accent-primary)" />
+                  <stop offset="100%" style="stop-color:var(--accent-secondary)" />
+                </linearGradient>
+              </defs>
+              <polygon points="12,2.2 21.2,12 12,21.8 2.8,12" stroke="url(#prism-grad)" stroke-width="1.8" stroke-linejoin="round" />
+              <polygon points="12,6.4 17.2,12 12,17.6 6.8,12" fill="url(#prism-grad)" fill-opacity="0.24" stroke="url(#prism-grad)" stroke-width="1.1" stroke-linejoin="round" />
+              <line x1="12" y1="2.2" x2="12" y2="21.8" stroke="url(#prism-grad)" stroke-width="0.9" stroke-opacity="0.55" />
+            </svg>
+            <span class="eyebrow-text" id="brand-eyebrow-text">TOKENGLASS · AI TELEMETRY</span>
+          </div>
+          <div class="title-row">
+            <h1 id="brand-title">AI Token Telemetry</h1>
+            <span class="live-pill" id="meta-range-pill">Last 30 Days</span>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <div class="segmented" role="group" aria-label="Metric toggle">
+            <button type="button" class="seg-btn" data-metric="tokens" aria-pressed="true" data-i18n="metricTokens">Tokens</button>
+            <button type="button" class="seg-btn" data-metric="cost" aria-pressed="false" data-i18n="metricCost">Est. Cost</button>
+          </div>
+          <button type="button" class="btn-refresh btn-poster-trigger lg lg--s" data-lg="s" id="btn-share-poster">
+            <svg class="btn-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <rect x="2.2" y="2.2" width="11.6" height="11.6" rx="2.6" />
+              <circle cx="5.8" cy="5.8" r="1.1" fill="currentColor" stroke="none" />
+              <path d="M3 11.4l3.1-3.1a1 1 0 0 1 1.4 0l2.1 2.1 1.5-1.5a1 1 0 0 1 1.4 0l1.3 1.3" />
+            </svg>
+            <span data-i18n="sharePoster">Poster</span>
+          </button>
+          <button type="button" class="btn-refresh lg lg--s" data-lg="s" id="btn-refresh">
+            <span class="btn-dot" id="refresh-dot"></span>
+            <span id="refresh-label" data-i18n="refresh">Refresh</span>
+          </button>
+          <button type="button" class="btn-icon-pill lg lg--s" data-lg="s" id="btn-preset-cycle" title="Switch visual theme preset">
+            <span class="preset-dots" aria-hidden="true">
+              <i class="preset-dot preset-dot-a"></i>
+              <i class="preset-dot preset-dot-b"></i>
+            </span>
+          </button>
+          <button type="button" class="btn-icon-pill btn-lang-toggle lg lg--s" data-lg="s" id="btn-lang-toggle" title="Switch language (EN / 中文)">
+            <span id="lang-label">中</span>
+          </button>
+          <button type="button" class="btn-theme-icon lg lg--s" data-lg="s" id="btn-theme-toggle" aria-label="Toggle light or dark mode" title="Toggle light / dark mode">
+            <svg class="theme-ico theme-ico-sun" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <circle cx="10" cy="10" r="3.6" />
+              <path d="M10 2.2v1.9M10 15.9v1.9M2.2 10h1.9M15.9 10h1.9M4.5 4.5l1.35 1.35M14.15 14.15l1.35 1.35M15.5 4.5l-1.35 1.35M5.85 14.15L4.5 15.5" />
+            </svg>
+            <svg class="theme-ico theme-ico-moon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M16.6 12.6A6.8 6.8 0 0 1 7.4 3.4a7.1 7.1 0 1 0 9.2 9.2Z" />
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="topbar-subrow">
+        <div class="meta-bar" id="meta-machines">
+          <span class="meta-text" id="meta-subtitle">Loading telemetry...</span>
+        </div>
+        <div class="segmented segmented-scroll" role="group" aria-label="Date range">
+          <button type="button" class="seg-btn" data-days="7" aria-pressed="false">7D</button>
+          <button type="button" class="seg-btn" data-days="14" aria-pressed="false">14D</button>
+          <button type="button" class="seg-btn" data-days="30" aria-pressed="true">30D</button>
+          <button type="button" class="seg-btn" data-days="90" aria-pressed="false">90D</button>
+          <button type="button" class="seg-btn" data-days="180" aria-pressed="false">180D</button>
+        </div>
+      </div>
+
+      <!-- Aligned 2-Column Filter Grid -->
+      <div class="filter-bar" aria-label="Filters">
+        <div class="filter-group">
+          <span class="filter-label" data-i18n="filterMachine">Host</span>
+          <div class="pill-row" id="filter-machines"></div>
+        </div>
+        <div class="filter-group">
+          <span class="filter-label" data-i18n="filterTool">Tool</span>
+          <div class="pill-row" id="filter-tools"></div>
+        </div>
+        <div class="filter-group">
+          <span class="filter-label" data-i18n="filterFamily">Model</span>
+          <div class="pill-row" id="filter-families"></div>
+        </div>
+        <div class="filter-group">
+          <span class="filter-label" data-i18n="filterEffort">Effort</span>
+          <div class="pill-row" id="filter-efforts"></div>
+        </div>
+        <button type="button" class="btn-reset" id="btn-reset-filters" hidden data-i18n="resetFilters">Reset Filters</button>
+      </div>
+    </header>
+
+    <main class="dashboard-main">
+      <!-- 1. KPI Overview Grid -->
+      <section class="kpi-grid" aria-label="Key metrics">
+        <article class="card lg kpi-card" data-lg="card">
+          <div class="kpi-top">
+            <div class="kpi-copy">
+              <div class="kpi-label" id="kpi-total-label">Total Tokens</div>
+              <div class="kpi-value" id="kpi-total-val">—</div>
+            </div>
+            <svg class="sparkline" id="kpi-sparkline" viewBox="0 0 124 40" aria-hidden="true"></svg>
+          </div>
+          <div class="kpi-foot">
+            <span id="kpi-sessions-reqs">—</span>
+            <span class="kpi-foot-strong" id="kpi-total-cost-mini">—</span>
+          </div>
+        </article>
+
+        <article class="card lg kpi-card" data-lg="card">
+          <div class="kpi-top">
+            <div class="kpi-copy">
+              <div class="kpi-label">
+                <span data-i18n="cacheHitRate">Cache Hit Rate</span>
+                <button type="button" class="toggletip-btn" id="tip-cache-btn"
+                  interestfor="tip-cache" popovertarget="tip-cache" popovertargetaction="show"
+                  aria-label="Cache hit formula">?</button>
+                <div id="tip-cache" popover="hint" class="toggletip-box lg" data-i18n="cacheHitTooltip">
+                  Cache Hit = Cache Read ÷ (Cache Read + Uncached Input + Cache Write). Higher hit rates unlock 90% input discounts across major providers.
+                </div>
+              </div>
+              <div class="kpi-value" id="kpi-cache-rate">—</div>
+            </div>
+            <span class="badge-pill badge-save" id="kpi-saved-badge">—</span>
+          </div>
+          <div class="progress-track" id="kpi-cache-bar" aria-hidden="true"></div>
+          <div class="kpi-foot">
+            <span id="kpi-cache-sub">—</span>
+            <span class="kpi-foot-strong" id="kpi-output-sub">—</span>
+          </div>
+        </article>
+
+        <article class="card lg kpi-card" data-lg="card">
+          <div class="kpi-top">
+            <div class="kpi-copy">
+              <div class="kpi-label" id="kpi-avg-label">Daily Average</div>
+              <div class="kpi-value" id="kpi-daily-avg">—</div>
+            </div>
+            <span class="badge-pill badge-cost" id="kpi-cost-total">$0.00</span>
+          </div>
+          <div class="kpi-foot">
+            <span class="muted" data-i18n="topModel">Top Model</span>
+            <span class="top-model-chip" id="kpi-top-model">—</span>
+          </div>
+        </article>
+      </section>
+
+      <!-- 2. 180-Day Activity Matrix Heatmap -->
+      <section class="card lg heatmap-card" id="heatmap-card" data-lg="l" aria-label="Daily activity heatmap">
+        <div class="card-header">
+          <div class="card-title-group">
+            <div class="dist-title-inline">
+              <h2 data-i18n="heatmapTitle">Activity Matrix</h2>
+              <span class="dist-total-hint" id="heatmap-range-hint">—</span>
+            </div>
+          </div>
+          <div class="heatmap-legend" aria-label="Activity legend">
+            <span data-i18n="less">Less</span>
+            <i class="hm-swatch" data-level="0"></i>
+            <i class="hm-swatch" data-level="1"></i>
+            <i class="hm-swatch" data-level="2"></i>
+            <i class="hm-swatch" data-level="3"></i>
+            <i class="hm-swatch" data-level="4"></i>
+            <span data-i18n="more">More</span>
+          </div>
+        </div>
+
+        <div class="heatmap-body">
+          <div class="heatmap-scroll" id="heatmap-scroll" tabindex="0" role="region" aria-label="Heatmap grid">
+            <div class="heatmap-grid-wrap" id="heatmap-grid-wrap"></div>
+          </div>
+          <div class="heatmap-stats" id="heatmap-stats" aria-label="Activity summary"></div>
+        </div>
+
+        <div class="mobile-day-detail" id="heatmap-day-detail" hidden></div>
+      </section>
+
+      <!-- 3. Daily Consumption Trend -->
+      <section class="card lg chart-card" data-lg="l" aria-label="Daily trend chart">
+        <div class="card-header">
+          <div class="card-title-group">
+            <h2 id="trend-title">30-Day Token Trend</h2>
+            <p class="card-sub" data-i18n="trendSub">Hover or tap bars for breakdown; click legend chips to isolate dimensions</p>
+          </div>
+          <div class="trend-controls">
+            <div class="segmented segmented-scroll" role="group" aria-label="Group by dimension">
+              <button type="button" class="seg-btn" data-groupby="tool" aria-pressed="true" data-i18n="groupTool">By Tool</button>
+              <button type="button" class="seg-btn" data-groupby="machine" aria-pressed="false" data-i18n="groupMachine">By Host</button>
+              <button type="button" class="seg-btn" data-groupby="family" aria-pressed="false" data-i18n="groupFamily">By Family</button>
+              <button type="button" class="seg-btn" data-groupby="model" aria-pressed="false" data-i18n="groupModel">By Model</button>
+              <button type="button" class="seg-btn" data-groupby="effort" aria-pressed="false" data-i18n="groupEffort">By Effort</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="legend-bar" id="trend-legend" aria-label="Series legend"></div>
+
+        <div class="chart-stage" id="chart-stage">
+          <div class="y-axis" id="chart-yaxis"></div>
+          <div class="bars-area" id="chart-bars"></div>
+          <div class="mean-line" id="chart-mean-line" hidden>
+            <span class="mean-badge" id="chart-mean-label">Avg —</span>
+          </div>
+        </div>
+        <div class="x-axis" id="chart-xaxis"></div>
+
+        <div class="mobile-day-detail" id="mobile-day-detail" hidden></div>
+      </section>
+
+      <!-- 4. Token Composition & Reasoning Share -->
+      <section class="card lg dist-card" data-lg="l" aria-label="Token breakdown">
+        <div class="card-header">
+          <div class="dist-title-inline">
+            <h2 data-i18n="distTitle">Token Composition</h2>
+            <span class="dist-total-hint" id="dist-total-hint">—</span>
+          </div>
+          <div class="dist-badges">
+            <span class="badge-pill badge-save" id="dist-save-badge">—</span>
+            <span class="badge-pill badge-neutral" id="dist-thinking-badge">—</span>
+          </div>
+        </div>
+
+        <div class="dist-grid">
+          <div class="donut-wrap">
+            <svg class="donut-svg" viewBox="0 0 140 140" id="dist-donut" aria-hidden="true"></svg>
+            <div class="donut-center">
+              <strong id="donut-pct">—</strong>
+              <span data-i18n="donutLabel">Cache Hit</span>
+            </div>
+          </div>
+          <div class="dist-cards" id="dist-cards"></div>
+        </div>
+      </section>
+
+      <!-- 5. Multi-Dimensional Rankings & Official Pricing -->
+      <section class="card lg rank-card" data-lg="l" aria-label="Rankings and API pricing">
+        <div class="card-header rank-header">
+          <div class="dist-title-inline">
+            <h2 id="rank-heading">Model Rankings</h2>
+            <span class="dist-total-hint" id="rank-sub">—</span>
+          </div>
+          <div class="tablist" focusgroup="tablist nomemory" role="tablist" aria-label="Detail views" id="rank-tablist">
+            <button type="button" role="tab" id="tab-model" aria-selected="true" focusgroupstart data-view="model" data-i18n="tabModel">Models</button>
+            <button type="button" role="tab" id="tab-tool" aria-selected="false" data-view="tool" data-i18n="tabTool">Tools</button>
+            <button type="button" role="tab" id="tab-machine" aria-selected="false" data-view="machine" data-i18n="tabMachine">Hosts</button>
+            <button type="button" role="tab" id="tab-effort" aria-selected="false" data-view="effort" data-i18n="tabEffort">Effort</button>
+            <button type="button" role="tab" id="tab-day" aria-selected="false" data-view="day" data-i18n="tabDay">Daily</button>
+            <button type="button" role="tab" id="tab-pricing" aria-selected="false" data-view="pricing" data-i18n="tabPricing">API Pricing</button>
+          </div>
+        </div>
+
+        <div role="tabpanel" id="panel-model" aria-labelledby="tab-model" tabindex="0">
+          <div class="rank-list" id="rank-list-model"></div>
+        </div>
+        <div role="tabpanel" id="panel-tool" aria-labelledby="tab-tool" hidden>
+          <div class="rank-list" id="rank-list-tool"></div>
+        </div>
+        <div role="tabpanel" id="panel-machine" aria-labelledby="tab-machine" hidden>
+          <div class="rank-list" id="rank-list-machine"></div>
+        </div>
+        <div role="tabpanel" id="panel-effort" aria-labelledby="tab-effort" hidden>
+          <div class="rank-list" id="rank-list-effort"></div>
+        </div>
+        <div role="tabpanel" id="panel-day" aria-labelledby="tab-day" hidden>
+          <div tabindex="0" role="region" aria-labelledby="tab-day" class="table-wrapper">
+            <table class="data-table" id="day-table">
+              <thead>
+                <tr>
+                  <th scope="col" data-i18n="colDate">Date</th>
+                  <th scope="col" data-i18n="colCalls">Requests</th>
+                  <th scope="col" data-i18n="colTotal">Total Tokens</th>
+                  <th scope="col" data-i18n="colCacheRead">Cache Read</th>
+                  <th scope="col" data-i18n="colUncached">Uncached Input</th>
+                  <th scope="col" data-i18n="colCacheWrite">Cache Write</th>
+                  <th scope="col" data-i18n="colOutput">Output (+Thought)</th>
+                  <th scope="col" data-i18n="colCacheHit">Cache Hit</th>
+                  <th scope="col" data-i18n="colCost">Est. Cost (USD)</th>
+                </tr>
+              </thead>
+              <tbody id="day-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+        <div role="tabpanel" id="panel-pricing" aria-labelledby="tab-pricing" hidden>
+          <div class="pricing-note" id="pricing-note">
+            Unit: <strong>USD / 1M Tokens</strong> — Based on official Anthropic, OpenAI, Google Gemini &amp; DeepSeek pricing schedules (excludes subscription plans or Batch 50% discounts).
+          </div>
+          <div class="unpriced-banner" id="unpriced-banner" hidden></div>
+          <div tabindex="0" role="region" aria-labelledby="tab-pricing" class="table-wrapper">
+            <table class="data-table" id="pricing-table">
+              <thead>
+                <tr>
+                  <th scope="col" data-i18n="colModel">Model</th>
+                  <th scope="col" data-i18n="colProvider">Provider</th>
+                  <th scope="col" data-i18n="colInputPrice">Input / 1M</th>
+                  <th scope="col" data-i18n="colCacheReadPrice">Cache Read / 1M</th>
+                  <th scope="col" data-i18n="colCacheWritePrice">Cache Write / 1M</th>
+                  <th scope="col" data-i18n="colOutputPrice">Output / 1M</th>
+                  <th scope="col" data-i18n="colNotes">Notes &amp; Source</th>
+                </tr>
+              </thead>
+              <tbody id="pricing-table-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Global Liquid Glass Hover Tooltip -->
+  <div class="chart-tooltip lg" id="chart-tooltip" hidden role="status" aria-live="polite"></div>
+
+  <!-- Swiss-Editorial Shareable Poster Studio (<dialog>) -->
+  <dialog class="poster-dialog lg" id="poster-dialog" aria-labelledby="poster-dialog-title">
+    <div class="poster-head">
+      <div class="poster-title-wrap">
+        <h2 id="poster-dialog-title" data-i18n="posterTitle">Poster Studio</h2>
+        <span class="dist-total-hint" data-i18n="posterSub">Live high-res PNG renderer synchronized with active filters &amp; date window</span>
+      </div>
+      <button type="button" class="poster-close" id="btn-poster-close" aria-label="Close">✕</button>
+    </div>
+
+    <div class="poster-controls">
+      <div class="segmented" role="group" aria-label="Poster aspect ratio">
+        <button type="button" class="seg-btn" data-poster-layout="story" aria-pressed="true" data-i18n="layoutStory">9:16 Story</button>
+        <button type="button" class="seg-btn" data-poster-layout="portrait" aria-pressed="false" data-i18n="layoutPortrait">3:4 Card</button>
+        <button type="button" class="seg-btn" data-poster-layout="landscape" aria-pressed="false" data-i18n="layoutWide">16:10 Wide</button>
+      </div>
+      <div class="segmented" role="group" aria-label="Poster brightness">
+        <button type="button" class="seg-btn" data-poster-theme="dark" aria-pressed="true" data-i18n="themeDark">Dark</button>
+        <button type="button" class="seg-btn" data-poster-theme="light" aria-pressed="false" data-i18n="themeLight">Light</button>
+      </div>
+      <div class="segmented" role="group" aria-label="Cost privacy">
+        <button type="button" class="seg-btn" data-poster-cost="show" aria-pressed="true" data-i18n="costShow">Show Cost</button>
+        <button type="button" class="seg-btn" data-poster-cost="hide" aria-pressed="false" data-i18n="costHide">Hide Cost</button>
+      </div>
+    </div>
+
+    <div class="poster-controls poster-controls-row2">
+      <div class="segmented" role="group" aria-label="Theme preset">
+        <button type="button" class="seg-btn" data-poster-preset="obsidian-cyan" aria-pressed="true">Obsidian Cyan</button>
+        <button type="button" class="seg-btn" data-poster-preset="swiss-paper" aria-pressed="false">Swiss Paper</button>
+        <button type="button" class="seg-btn" data-poster-preset="emerald-mono" aria-pressed="false">Emerald Mono</button>
+      </div>
+      <div class="segmented" role="group" aria-label="Backdrop style">
+        <button type="button" class="seg-btn" data-poster-backdrop="ribbon" aria-pressed="true" data-i18n="bgRibbon">Optical Ribbon</button>
+        <button type="button" class="seg-btn" data-poster-backdrop="grid" aria-pressed="false" data-i18n="bgGrid">Clean Grid</button>
+        <button type="button" class="seg-btn" id="btn-poster-upload-bg" data-i18n="bgUpload">Custom Art…</button>
+        <input type="file" id="input-poster-bg" accept="image/*" hidden />
+      </div>
+      <label class="poster-handle-wrap">
+        <span class="poster-handle-label" data-i18n="handleLabel">Footer</span>
+        <input type="text" id="input-poster-handle" class="poster-handle-input" maxlength="36" placeholder="tokenglass.dev" />
+      </label>
+    </div>
+
+    <div class="poster-preview-stage">
+      <canvas id="poster-canvas" aria-label="Shareable telemetry poster preview"></canvas>
+    </div>
+
+    <div class="poster-actions">
+      <button type="button" class="btn-poster-secondary" id="btn-poster-copy" data-i18n="copyPng">Copy Image</button>
+      <button type="button" class="btn-poster-primary" id="btn-poster-download" data-i18n="downloadPng">Download PNG</button>
+    </div>
+  </dialog>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

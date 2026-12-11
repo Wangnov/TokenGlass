@@ -1,0 +1,23 @@
+[Unit]
+Description=TokenGlass AI Telemetry Server (Go + SQLite WAL)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=tokenglass
+WorkingDirectory=/opt/tokenglass
+ExecStart=/opt/tokenglass/tokenglass-server \
+  -addr 127.0.0.1:8765 \
+  -db /var/lib/tokenglass/usage.db \
+  -web-dir /opt/tokenglass/web \
+  -pricing /opt/tokenglass/pricing.json \
+  -token-file /etc/tokenglass/ingest.token
+Restart=on-failure
+RestartSec=3
+NoNewPrivileges=true
+ProtectSystem=strict
+ReadWritePaths=/var/lib/tokenglass
+
+[Install]
+WantedBy=multi-user.target

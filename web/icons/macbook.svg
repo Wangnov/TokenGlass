@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none">
+  <title>MacBook</title>
+  <defs>
+    <linearGradient id="mb-screen" x1="4" y1="4" x2="20" y2="16" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#334155"/>
+      <stop offset="100%" stop-color="#0F172A"/>
+    </linearGradient>
+    <linearGradient id="mb-chassis" x1="1" y1="17" x2="23" y2="19.5" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#CBD5E1"/>
+      <stop offset="50%" stop-color="#94A3B8"/>
+      <stop offset="100%" stop-color="#64748B"/>
+    </linearGradient>
+  </defs>
+  <!-- Lid outer frame -->
+  <rect x="3.5" y="4.2" width="17" height="12.2" rx="1.7" fill="#64748B"/>
+  <!-- Screen glass -->
+  <rect x="4.5" y="5.2" width="15" height="10.2" rx="0.9" fill="url(#mb-screen)"/>
+  <!-- Camera notch -->
+  <path d="M10.4 5.2h3.2v0.75a0.45 0.45 0 0 1-.45.45h-2.3a0.45 0.45 0 0 1-.45-.45V5.2z" fill="#020617"/>
+  <!-- Subtle screen reflection -->
+  <path d="M5.4 6.2h5.2l-3.6 8.2H5.4a.4.4 0 0 1-.4-.4V6.6a.4.4 0 0 1 .4-.4z" fill="#FFFFFF" fill-opacity="0.09"/>
+  <!-- Aluminum unibody base -->
+  <path d="M1.2 17.2h21.6a.6.6 0 0 1 .6.6v.4c0 .88-.72 1.6-1.6 1.6H2.2c-.88 0-1.6-.72-1.6-1.6v-.4a.6.6 0 0 1 .6-.6z" fill="url(#mb-chassis)"/>
+  <!-- Thumb groove -->
+  <path d="M9.6 17.2h4.8v.6a.5.5 0 0 1-.5.5h-3.8a.5.5 0 0 1-.5-.5v-.6z" fill="#475569"/>
+</svg>

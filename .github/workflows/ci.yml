@@ -1,0 +1,50 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  test-python:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ["3.9", "3.11", "3.12"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - name: Run Python unit tests
+        run: python3 -m unittest discover -s tests -v
+      - name: Smoke test demo scan and static export
+        run: |
+          python3 cli.py scan --demo
+          python3 cli.py export --demo --out /tmp/tokenglass-dist
+          test -f /tmp/tokenglass-dist/index.html
+          test -f /tmp/tokenglass-dist/data/usage.json
+
+  test-go:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version: "1.22"
+          cache-dependency-path: server/go.sum
+      - name: Test & build Go SQLite server
+        working-directory: server
+        run: |
+          go test -v -race ./...
+          CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /tmp/tokenglass-server .
+
+  privacy-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run anti-leak privacy audit
+        run: python3 scripts/privacy_audit.py

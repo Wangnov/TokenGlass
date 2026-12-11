@@ -1,0 +1,21 @@
+services:
+  tokenglass:
+    build:
+      context: ..
+      dockerfile: deploy/Dockerfile
+    container_name: tokenglass
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:8765:8765"
+    environment:
+      # Generate with: openssl rand -hex 32
+      TOKENGLASS_TOKEN: "${TOKENGLASS_TOKEN:-change-me-before-exposing}"
+      TZ: "${TZ:-UTC}"
+    volumes:
+      - tokenglass_data:/data
+      # Optional: mount your custom brand.config.js or pricing.json
+      # - ../web/brand.config.js:/app/web/brand.config.js:ro
+      # - ../pricing.json:/app/pricing.json:ro
+
+volumes:
+  tokenglass_data:

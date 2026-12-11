@@ -1,0 +1,24 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+
+# Go binaries
+server/tokenglass
+server/tokenglass-*
+*.test
+
+# Local runtime data & secrets
+data/
+dist/
+*.db
+*.db-wal
+*.db-shm
+*.token
+.env
+.env.*
+
+# OS
+.DS_Store
+Thumbs.db

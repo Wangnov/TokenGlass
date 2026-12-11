@@ -1,0 +1,12 @@
+[Unit]
+Description=Push local AI CLI telemetry to TokenGlass server
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/python3 /opt/tokenglass/cli.py push \
+  --url https://stats.example.com \
+  --token-file /etc/tokenglass/ingest.token \
+  --machine-id linux-cloud \
+  --machine-label "Cloud Server" \
+  --machine-icon cloud
