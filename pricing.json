@@ -1,6 +1,13 @@
 {
-  "updated_at": "2026-12-11",
+  "updated_at": "2026-12-13",
   "unit": "USD per 1M tokens",
+  "service_tiers": {
+    "standard": 1.0,
+    "fast": 2.0,
+    "ultrafast": 6.0,
+    "flex": 0.5,
+    "batch": 0.5
+  },
   "models": {
     "claude-opus-4-6": {
       "family": "Claude",
@@ -12,6 +19,8 @@
       "cache_read": 0.50,
       "cache_write_5m": 6.25,
       "cache_write_1h": 10.00,
+      "strict_tiers": true,
+      "tier_multipliers": {"fast": 6.0, "ultrafast": 6.0, "batch": 0.5},
       "source_url": "https://platform.claude.com/docs/en/about-claude/pricing",
       "note": "Standard pricing; Cache Read 0.1x, Cache Write 5m 1.25x / 1h 2x"
     },
@@ -25,6 +34,8 @@
       "cache_read": 0.50,
       "cache_write_5m": 6.25,
       "cache_write_1h": 10.00,
+      "strict_tiers": true,
+      "tier_multipliers": {"batch": 0.5},
       "source_url": "https://platform.claude.com/docs/en/about-claude/pricing",
       "note": "Standard pricing; Cache Read 0.1x, Cache Write 5m 1.25x / 1h 2x"
     },
@@ -38,6 +49,8 @@
       "cache_read": 1.50,
       "cache_write_5m": 18.75,
       "cache_write_1h": 30.00,
+      "strict_tiers": true,
+      "tier_multipliers": {"batch": 0.5},
       "source_url": "https://platform.claude.com/docs/en/about-claude/pricing",
       "note": "Legacy Opus 4.1 pricing; Cache Read 0.1x"
     },
@@ -51,6 +64,8 @@
       "cache_read": 0.30,
       "cache_write_5m": 3.75,
       "cache_write_1h": 6.00,
+      "strict_tiers": true,
+      "tier_multipliers": {"batch": 0.5},
       "source_url": "https://platform.claude.com/docs/en/about-claude/pricing",
       "note": "Standard ≤200K context pricing; Cache Read 0.1x"
     },
@@ -64,6 +79,8 @@
       "cache_read": 0.30,
       "cache_write_5m": 3.75,
       "cache_write_1h": 6.00,
+      "strict_tiers": true,
+      "tier_multipliers": {"batch": 0.5},
       "source_url": "https://platform.claude.com/docs/en/about-claude/pricing",
       "note": "Standard ≤200K context pricing; Cache Read 0.1x"
     },
@@ -77,6 +94,8 @@
       "cache_read": 0.30,
       "cache_write_5m": 3.75,
       "cache_write_1h": 6.00,
+      "strict_tiers": true,
+      "tier_multipliers": {"batch": 0.5},
       "source_url": "https://platform.claude.com/docs/en/about-claude/pricing",
       "note": "Standard pricing; Cache Read 0.1x"
     },
@@ -90,6 +109,8 @@
       "cache_read": 0.10,
       "cache_write_5m": 1.25,
       "cache_write_1h": 2.00,
+      "strict_tiers": true,
+      "tier_multipliers": {"batch": 0.5},
       "source_url": "https://platform.claude.com/docs/en/about-claude/pricing",
       "note": "Fast lightweight tier; Cache Read 0.1x"
     },
@@ -103,6 +124,8 @@
       "cache_read": 0.08,
       "cache_write_5m": 1.00,
       "cache_write_1h": 1.60,
+      "strict_tiers": true,
+      "tier_multipliers": {"batch": 0.5},
       "source_url": "https://platform.claude.com/docs/en/about-claude/pricing",
       "note": "Legacy lightweight tier; Cache Read 0.1x"
     },
@@ -116,6 +139,8 @@
       "cache_read": 0.25,
       "cache_write_5m": 2.50,
       "cache_write_1h": 2.50,
+      "strict_tiers": true,
+      "tier_multipliers": {"fast": 2.0, "flex": 0.5, "batch": 0.5},
       "source_url": "https://openai.com/api/pricing/",
       "note": "Flagship standard pricing; Cached Input 0.1x ($0.25)"
     },
@@ -129,6 +154,8 @@
       "cache_read": 0.175,
       "cache_write_5m": 1.75,
       "cache_write_1h": 1.75,
+      "strict_tiers": true,
+      "tier_multipliers": {"fast": 2.0, "flex": 0.5, "batch": 0.5},
       "source_url": "https://openai.com/api/pricing/",
       "note": "Coding-specialized model; Cached Input 0.1x"
     },
@@ -142,6 +169,8 @@
       "cache_read": 0.175,
       "cache_write_5m": 1.75,
       "cache_write_1h": 1.75,
+      "strict_tiers": true,
+      "tier_multipliers": {"fast": 2.0, "flex": 0.5, "batch": 0.5},
       "source_url": "https://openai.com/api/pricing/",
       "note": "Coding-specialized model; Cached Input 0.1x"
     },
@@ -155,6 +184,8 @@
       "cache_read": 0.175,
       "cache_write_5m": 1.75,
       "cache_write_1h": 1.75,
+      "strict_tiers": true,
+      "tier_multipliers": {"fast": 2.0, "flex": 0.5, "batch": 0.5},
       "source_url": "https://openai.com/api/pricing/",
       "note": "Standard pricing; Cached Input 0.1x"
     },
@@ -168,6 +199,8 @@
       "cache_read": 0.125,
       "cache_write_5m": 1.25,
       "cache_write_1h": 1.25,
+      "strict_tiers": true,
+      "tier_multipliers": {"fast": 2.0, "flex": 0.5, "batch": 0.5},
       "source_url": "https://openai.com/api/pricing/",
       "note": "Standard pricing; Cached Input 0.1x"
     },
@@ -181,6 +214,8 @@
       "cache_read": 0.075,
       "cache_write_5m": 0.75,
       "cache_write_1h": 0.75,
+      "strict_tiers": true,
+      "tier_multipliers": {"fast": 2.0, "flex": 0.5, "batch": 0.5},
       "source_url": "https://openai.com/api/pricing/",
       "note": "Efficient balanced tier; Cached Input 0.1x"
     },
@@ -194,6 +229,8 @@
       "cache_read": 0.025,
       "cache_write_5m": 0.25,
       "cache_write_1h": 0.25,
+      "strict_tiers": true,
+      "tier_multipliers": {"fast": 2.0, "flex": 0.5, "batch": 0.5},
       "source_url": "https://openai.com/api/pricing/",
       "note": "Efficient balanced tier; Cached Input 0.1x"
     },
@@ -207,6 +244,8 @@
       "cache_read": 0.02,
       "cache_write_5m": 0.20,
       "cache_write_1h": 0.20,
+      "strict_tiers": true,
+      "tier_multipliers": {"fast": 2.0, "flex": 0.5, "batch": 0.5},
       "source_url": "https://openai.com/api/pricing/",
       "note": "Ultra-lightweight tier; Cached Input 0.1x"
     },
@@ -220,6 +259,8 @@
       "cache_read": 0.50,
       "cache_write_5m": 2.00,
       "cache_write_1h": 2.00,
+      "strict_tiers": true,
+      "tier_multipliers": {"fast": 2.0, "flex": 0.5, "batch": 0.5},
       "source_url": "https://openai.com/api/pricing/",
       "note": "Reasoning model; Cached Input 0.25x"
     },
@@ -233,6 +274,8 @@
       "cache_read": 0.275,
       "cache_write_5m": 1.10,
       "cache_write_1h": 1.10,
+      "strict_tiers": true,
+      "tier_multipliers": {"fast": 2.0, "flex": 0.5, "batch": 0.5},
       "source_url": "https://openai.com/api/pricing/",
       "note": "Fast reasoning model; Cached Input 0.25x"
     },
@@ -246,6 +289,8 @@
       "cache_read": 0.50,
       "cache_write_5m": 2.00,
       "cache_write_1h": 2.00,
+      "strict_tiers": true,
+      "tier_multipliers": {"fast": 2.0, "flex": 0.5, "batch": 0.5},
       "source_url": "https://openai.com/api/pricing/",
       "note": "Non-reasoning coding model; Cached Input 0.25x"
     },
@@ -259,6 +304,8 @@
       "cache_read": 0.20,
       "cache_write_5m": 2.00,
       "cache_write_1h": 2.00,
+      "strict_tiers": true,
+      "tier_multipliers": {"flex": 0.5, "batch": 0.5},
       "source_url": "https://ai.google.dev/gemini-api/docs/pricing",
       "note": "≤200K context paid tier; Implicit cache 90% discount"
     },
@@ -272,6 +319,8 @@
       "cache_read": 0.20,
       "cache_write_5m": 2.00,
       "cache_write_1h": 2.00,
+      "strict_tiers": true,
+      "tier_multipliers": {"flex": 0.5, "batch": 0.5},
       "source_url": "https://ai.google.dev/gemini-api/docs/pricing",
       "note": "≤200K context paid tier; Implicit cache 90% discount"
     },
@@ -285,6 +334,8 @@
       "cache_read": 0.125,
       "cache_write_5m": 1.25,
       "cache_write_1h": 1.25,
+      "strict_tiers": true,
+      "tier_multipliers": {"flex": 0.5, "batch": 0.5},
       "source_url": "https://ai.google.dev/gemini-api/docs/pricing",
       "note": "≤200K context paid tier; Implicit cache 90% discount"
     },
@@ -298,6 +349,8 @@
       "cache_read": 0.05,
       "cache_write_5m": 0.50,
       "cache_write_1h": 0.50,
+      "strict_tiers": true,
+      "tier_multipliers": {"flex": 0.5, "batch": 0.5},
       "source_url": "https://ai.google.dev/gemini-api/docs/pricing",
       "note": "Fast balanced Gemini tier; Implicit cache 90% discount"
     },
@@ -311,6 +364,8 @@
       "cache_read": 0.03,
       "cache_write_5m": 0.30,
       "cache_write_1h": 0.30,
+      "strict_tiers": true,
+      "tier_multipliers": {"flex": 0.5, "batch": 0.5},
       "source_url": "https://ai.google.dev/gemini-api/docs/pricing",
       "note": "Fast efficient tier; Implicit cache 90% discount"
     },
@@ -324,6 +379,8 @@
       "cache_read": 0.01,
       "cache_write_5m": 0.10,
       "cache_write_1h": 0.10,
+      "strict_tiers": true,
+      "tier_multipliers": {"flex": 0.5, "batch": 0.5},
       "source_url": "https://ai.google.dev/gemini-api/docs/pricing",
       "note": "Ultra-lightweight high-throughput tier"
     },
@@ -337,6 +394,8 @@
       "cache_read": 0.14,
       "cache_write_5m": 0.55,
       "cache_write_1h": 0.55,
+      "strict_tiers": true,
+      "tier_multipliers": {},
       "source_url": "https://api-docs.deepseek.com/quick_start/pricing",
       "note": "Reasoning model; Cache hit $0.14/1M"
     },
@@ -350,6 +409,8 @@
       "cache_read": 0.07,
       "cache_write_5m": 0.27,
       "cache_write_1h": 0.27,
+      "strict_tiers": true,
+      "tier_multipliers": {},
       "source_url": "https://api-docs.deepseek.com/quick_start/pricing",
       "note": "General coding & chat; Cache hit $0.07/1M"
     }

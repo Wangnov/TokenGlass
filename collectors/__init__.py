@@ -1,13 +1,12 @@
 """Public AI coding CLI log collectors for TokenGlass."""
 
 import datetime
-import os
 import platform
 import re
 from collections import defaultdict
 
 from . import claude_code, codex, gemini_cli, opencode
-from .common import LOCAL_TZ, finalize_records, new_bucket
+from .common import (LOCAL_TZ, collector_error, finalize_events, finalize_records, new_bucket, session_chain)
 
 COLLECTORS = {
     "claude-code": claude_code.collect,
@@ -44,28 +43,33 @@ def detect_local_machine(machine_id=None, machine_label=None, machine_icon=None)
     return {"id": clean_id, "label": label, "icon": icon}
 
 
-def collect_local(days=180, home_dir=None, enabled_tools=None, machine=None):
-    """Scan local AI coding CLI logs and return (records, machine_meta, notes, min_date)."""
+def collect_local_full(days=180, home_dir=None, enabled_tools=None, machine=None, include_titles=True):
     now = datetime.datetime.now(LOCAL_TZ)
-    cutoff_dt = now - datetime.timedelta(days=days)
-    cutoff_ts = cutoff_dt.timestamp()
-    min_date = (now - datetime.timedelta(days=days - 1)).strftime("%Y-%m-%d")
-
-    buckets = defaultdict(new_bucket)
-    notes = []
-    tools = enabled_tools or list(COLLECTORS.keys())
-
-    for name in tools:
+    start = (now - datetime.timedelta(days=days - 1)).replace(hour=0, minute=0, second=0, microsecond=0)
+    min_date, min_ts = start.date().isoformat(), int(start.timestamp())
+    buckets, events, sessions, notes = defaultdict(new_bucket), defaultdict(new_bucket), {}, []
+    for name in enabled_tools or COLLECTORS:
         fn = COLLECTORS.get(name)
-        if fn is None:
-            notes.append(f"unknown_collector:{name}")
+        if not fn:
+            notes.append("collector_error:unknown_collector")
             continue
-        fn(buckets, cutoff_ts, notes, home_dir=home_dir)
+        try:
+            fn(buckets, min_ts, notes, home_dir=home_dir, events=events, sessions=sessions,
+               include_titles=include_titles)
+        except (OSError, TypeError, ValueError, OverflowError, AttributeError) as exc:
+            collector_error(notes, name, exc)
 
     meta = machine or detect_local_machine()
     records = finalize_records(buckets, min_date)
-    for rec in records:
-        rec["machine"] = meta["id"]
-        rec["machine_label"] = meta["label"]
+    events = finalize_events(events, min_ts)
+    for rows in (records, events):
+        for rec in rows:
+            rec.update(machine=meta["id"], machine_label=meta["label"])
+    return dict(records=records, events=events, sessions=session_chain(sessions, (e["sid"] for e in events)),
+                meta=meta, notes=sorted(set(notes)), min_date=min_date, min_ts=min_ts)
 
-    return records, meta, notes, min_date
+
+def collect_local(days=180, home_dir=None, enabled_tools=None, machine=None, include_titles=True):
+    """Keep the original daily-only return signature for existing callers."""
+    result = collect_local_full(days, home_dir, enabled_tools, machine, include_titles)
+    return result["records"], result["meta"], result["notes"], result["min_date"]

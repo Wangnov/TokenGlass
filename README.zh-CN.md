@@ -2,7 +2,7 @@
 
 # TokenGlass
 
-**瑞士编辑风 AI 编程 Token 遥测看板、5 级思考强度成本分析器，以及可分享的 9:16 / 3:4 / 16:10 战报海报工坊。**
+**在同一块双语看板上查看 AI 编程用量、估算费用、追踪任务与子 Agent，并生成可定制的分享海报。**
 
 [![CI](https://github.com/Wangnov/TokenGlass/actions/workflows/ci.yml/badge.svg)](https://github.com/Wangnov/TokenGlass/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0ACDE7.svg)](LICENSE)
@@ -10,7 +10,7 @@
 [![Go 1.22+](https://img.shields.io/badge/Go%20服务端-~18MB%20内存%20SQLite%20WAL-00ADD8.svg)](deploy/DEPLOY.md)
 [![Agent Skill](https://img.shields.io/badge/Agent--Native-SKILL.md-F3B81B.svg)](SKILL.md)
 
-[English](README.md) · **简体中文** · [部署指南](deploy/DEPLOY.md) · [数据规范 Schema v1](SCHEMA.md) · [Agent 定制技能](SKILL.md)
+[English](README.md) · **简体中文** · [部署指南](deploy/DEPLOY.md) · [数据规范 Schema v2](SCHEMA.md) · [Agent 定制技能](SKILL.md)
 
 </div>
 
@@ -23,34 +23,40 @@
 
 ---
 
-## 为什么做 TokenGlass？
+## 功能一览
 
-开源社区已有非常优秀的命令行表格统计（`ccusage`）、macOS 菜单栏额度监控（`CodexBar`）与终端 TUI（`tokscale`）。**TokenGlass 与它们互补**，专门填补多机器、多模型重度 AI 编程用户的四个生态空位：
-
-| 核心能力 | 命令行 / TUI 工具 | 菜单栏额度工具 | **TokenGlass** |
-| --- | :---: | :---: | :---: |
-| **GPU 友好液态玻璃 Web 看板**（桌面 + 移动端、单图标深浅色切换、3 套主题预设、中英切换） | — | — | **支持** |
-| **可分享 9:16 / 3:4 / 16:10 战报海报工坊**（隐藏费用隐私模式、自定义页脚署名与底图） | — | — | **支持** |
-| **5 级思考强度成本透视**（`极高/高/中/低/关` 归一 + 展开对比单次均价与思考占比） | — | — | **支持** |
-| **极轻多机自托管同步**（单 Go 二进制 + SQLite WAL，常驻内存 ~18 MB） | — | — | **支持** |
-| **生态互联**（兼容 `ccusage daily --json` 管道导入 + 原生采集 Claude Code / Codex / Gemini CLI / OpenCode） | 部分 | 部分 | **支持** |
-| **Agent-Native 定制蓝图**（附带 `SKILL.md`，让你的 AI Agent 按需为你定制私有代理与个人品牌） | — | — | **支持** |
-
----
+| 你想了解什么 | 在哪里看 |
+| --- | --- |
+| 哪个时段用量突增 | 精确时间窗、活跃度滑轨、热力图连选和趋势柱下钻 |
+| 哪个客户端产生调用 | Claude App、Claude Code CLI、Claude SDK、Codex App、Codex CLI、Codex Exec 六端细分，另支持 Gemini CLI、OpenCode 和 ccusage 日级导入 |
+| 哪部分费用来自加速 | 五档服务筛选、倍率表、基础费用与档位差额 |
+| 哪个任务带动了消耗 | 「按任务」归并根会话与子 Agent，「调用流水」展示逐条用量与费用 |
+| 如何分享 | 中英切换、三套主题、深浅色单按钮、页面打码、三种画幅与静态导出 |
+| 如何接入其他机器和工具 | Go 与 SQLite WAL 同步，[数据规范](SCHEMA.md) 和 [采集器开发指南](SKILL.md) |
 
 ## 核心特性
 
-### 1. 5 级思考强度归一与单模型成本下钻
-各厂商的思考强度命名经常变动（`xhigh`、`ultrathink`、`max`、`adaptive`、数字 `budgetTokens` 等）。TokenGlass 将所有原始标注统一映射到抗改版的 **5 级标准桶**（`Max` / `High` / `Medium` / `Low` / `Off`），同时保留原始标签，点击任意模型即可展开对比各档位的 **单次均耗 / 单次均价** 与 **思考 Token 占比**。
+### 1. 从时间窗追到单次调用
+
+在实时看板选择近 3 小时、近 24 小时或今天，也可以展开「自定义」，拖动滑轨两端或整段平移，再用日历和时分秒滚轮微调。应用后，地址中的 `from`、`to` 会记录精确窗口。今天的趋势图用「此刻」和浅色遮罩标出未来时段。
+
+热力图点一天即可查看当天。桌面可拖动或按住 Shift 再点终点，触屏先开启「连选」再点起止日期。确认汇总后可切换整个看板。点击趋势柱可直接查看该时间切片的调用。
+
+「按任务」显示根会话、工作区、子 Agent 数量和费用占比。展开任务可查看各会话用量，再进入整棵任务树的流水。两个列表均支持搜索、档位筛选、费用或 Token 或最近时间排序及分页。点击条件标签可清除下钻限制。
+
+### 2. 分开看服务计费与思考强度
+
+服务档位为 `standard`、`fast`、`ultrafast`、`flex`、`batch`。默认倍率依次为 1×、2×、6×、0.5×、0.5×，具体以模型的定价规则为准。定价表列出各模型支持的倍率。展开流水可核对直传输入、缓存读写、输出、思考量和费用差额。思考量已计入输出。
+
+思考强度另分极高、高、中、低、关五级，保留未标注项与原始值。展开模型排行可比较不同强度的单次均价及思考量占比。
 
 <p align="center">
   <img src="docs/screenshots/thinking-effort-drilldown.png" alt="Token 构成分布与 5 级思考强度单模型下钻" width="92%" />
 </p>
 
-### 2. 瑞士编辑风战报海报工坊
-在浏览器端直接渲染并导出防溢出高清 PNG，支持 **朋友圈 9:16（`1080×1920`）**、**小红书 3:4（`1080×1440`）** 与 **桌面横版 16:10（`1280×800`）**：
-- **纯 Canvas 2D 光学丝带底景**：零外部版权图片依赖，随三套预设（`Obsidian Cyan` / `Swiss Paper` / `Emerald Mono`）自动变色，也支持切换极简网格或上传你自己的 AI 艺术底图。
-- **分享隐私与防误读设计**：一键切换「隐藏费用」、实时修改页脚署名，并以大字号清晰展示 **`近 XX 天`** 时间窗口（拒绝令人误解的连续打卡口径）。
+### 3. 海报工坊
+
+海报沿用当前筛选与时间窗，标明今天、近 3 小时或自定义起止时间。浏览器可直接生成 9:16（1080×1920）、3:4（1080×1440）和 16:10（1280×800）PNG。使用 Obsidian Cyan、Swiss Paper 或 Emerald Mono 预设，选择光学丝带、网格或上传自定义背景。可编辑页脚署名并隐藏费用。
 
 <p align="center">
   <img src="docs/screenshots/poster-story-dark.png" alt="9:16 深色曜石青战报海报" height="440" />
@@ -58,18 +64,17 @@
   <img src="docs/screenshots/poster-landscape-light.png" alt="16:10 浅色瑞士红蓝横版海报" height="440" />
 </p>
 
-### 3. 生产级工程细节打磨
-- **GPU 友好液态玻璃**：采用单通道硬件加速 `backdrop-filter` + 纯 CSS/SVG 光学底景，彻底移除耗电卡顿的 SVG 位移滤镜和大面积高斯模糊圆球，流畅 60fps。
-- **3 家族 × 4 等级 OKLCH 配色标准**：按 ColorBrewer 顺序明度原则，Claude 暖赤陶橙、GPT 翡翠绿、Gemini 星芒紫、DeepSeek/Other 靛蓝——旗舰模型越深浓、轻量模型越浅淡。
-- **零重复计数采集器**：Claude Code 按 `(requestId, message.id)` 流式去重保留最大 `output_tokens`；Codex 按会话累计值精确求差；内置 Python 3.9+ 毫秒 ISO 时间解析修复。
-- **macOS TCC 权限保护**：遇到外接磁盘 `PermissionError` 局部扫描时自动省略 `min_date`，Go 服务端执行增量 `UPSERT`，绝不误删云端已有历史数据。
-- **官方单价库透明计价**：内置 `pricing.json` 支持最长前缀自动匹配新日期快照（附 `scripts/sync_pricing.py` 一键比对最新单价），未收录模型自动标注「未定价」徽章。
+### 4. 数据来源与定价
+
+Claude 流式记录按请求与消息去重，Codex 从累计计数计算增量。Codex 同时读取活跃和归档目录中的 `.jsonl` 与 `.jsonl.zst`，压缩日志需要系统安装 `zstd` 并可从 PATH 调用。部分扫描使用按键更新，避免整段覆盖。
+
+`pricing.json` 按模型 ID 精确匹配，再尝试最长前缀。缺少价格时看板会标注「未定价」。费用是按 API 单价估算的用量价值，实际账单可能不同。
 
 ---
 
 ## 10 秒快速体验
 
-仅需 Python 3.9+ 标准库，零外部依赖：
+演示和普通日志采集只需 Python 3.9+ 标准库。
 
 ```bash
 git clone https://github.com/Wangnov/TokenGlass.git
@@ -79,7 +84,7 @@ cd TokenGlass
 python3 cli.py demo --open
 
 # 2. 或直接扫描本机 Claude Code / Codex / Gemini CLI / OpenCode 真实日志
-python3 cli.py serve --open
+python3 cli.py serve --no-titles --open
 ```
 
 ### 一键接管 `ccusage` 数据
@@ -95,6 +100,8 @@ python3 cli.py export --out dist/
 # 或导出合成 Demo 站点：
 python3 cli.py export --demo --out dist/
 ```
+
+静态包直接读取 `data/usage.json`。保留日级预设、热力图、排行与海报，任务和流水显示日级模式说明。可运行 `python3 -m http.server 8080 --directory dist` 在本地预览。
 
 ---
 
@@ -113,6 +120,7 @@ python3 cli.py push \
   --token "$TOKENGLASS_TOKEN" \
   --machine-id macbook-pro \
   --machine-label "MacBook Pro" \
+  --no-titles \
   --machine-icon macbook
 ```
 
@@ -142,7 +150,14 @@ window.TOKENGLASS_CONFIG = {
 
 ## 隐私边界与发布前自检
 
-TokenGlass **仅读取 Token 计数、模型 ID、时间戳与思考强度元数据**，绝不读取或上传任何对话正文、代码片段或项目路径；含邮箱的目录后缀会自动脱敏哈希。
+| 选项 | 保护范围 |
+| --- | --- |
+| 隐私打码 | 隐藏任务和流水中的会话标题、目录与下钻标题。只影响屏幕显示，查询和响应仍可能包含敏感内容。 |
+| `serve --no-titles` 和 `push --no-titles` | 保留父子会话关系，跳过标题和工作目录。默认采集可能用用户消息片段生成 Claude 标题。此开关不会清除历史上传。 |
+| `export` | 仅导出白名单日级数据，无会话标题、工作路径、原始会话 ID 或事件明细。真实主机与账号会被替换。 |
+| 海报「隐藏费用」 | 隐藏金额，保留 Token、所选范围、机器显示名和署名。 |
+
+请限制实时读取接口和访问日志的可见范围。写入令牌只保护写入端点。发布静态包前检查品牌配置、自定义价格与汇总数据。
 
 提交 PR 或发布自己的静态站前，请运行全套测试与隐私防泄露审计：
 

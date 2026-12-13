@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" fill="none">
+  <title>Codex CLI</title>
+  <rect x="1.5" y="2.5" width="21" height="19" rx="4.8" fill="#0D1916" stroke="#10A37F" stroke-opacity="0.45" stroke-width="1"/>
+  <path d="M6.2 8.6L10.2 12L6.2 15.4" stroke="#34D399" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M12.2 15.2H17.8" stroke="#6EE7B7" stroke-width="2.1" stroke-linecap="round"/>
+  <circle cx="17.2" cy="7.6" r="1.4" fill="#10A37F"/>
+</svg>

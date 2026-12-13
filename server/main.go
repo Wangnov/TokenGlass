@@ -1,13 +1,11 @@
 package main
 
 import (
-	"compress/gzip"
 	"crypto/subtle"
 	"database/sql"
 	"encoding/json"
 	"flag"
 	"fmt"
-	"io"
 	"log"
 	"math"
 	"net/http"
@@ -15,7 +13,6 @@ import (
 	"os/exec"
 	"path/filepath"
 	"sort"
-	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -24,26 +21,32 @@ import (
 )
 
 type ModelPrice struct {
-	Family       string  `json:"family"`
-	Provider     string  `json:"provider"`
-	Display      string  `json:"display"`
-	Tier         int     `json:"tier"`
-	Input        float64 `json:"input"`
-	Output       float64 `json:"output"`
-	CacheRead    float64 `json:"cache_read"`
-	CacheWrite5m float64 `json:"cache_write_5m"`
-	CacheWrite1h float64 `json:"cache_write_1h"`
-	SourceURL    string  `json:"source_url"`
-	Note         string  `json:"note"`
+	TierMultipliers map[string]float64 `json:"tier_multipliers"`
+	StrictTiers     bool               `json:"strict_tiers"`
+	Family          string             `json:"family"`
+	Provider        string             `json:"provider"`
+	Display         string             `json:"display"`
+	Tier            int                `json:"tier"`
+	Input           float64            `json:"input"`
+	Output          float64            `json:"output"`
+	CacheRead       float64            `json:"cache_read"`
+	CacheWrite5m    float64            `json:"cache_write_5m"`
+	CacheWrite1h    float64            `json:"cache_write_1h"`
+	SourceURL       string             `json:"source_url"`
+	Note            string             `json:"note"`
 }
 
 type PricingDoc struct {
-	UpdatedAt string                `json:"updated_at"`
-	Unit      string                `json:"unit"`
-	Models    map[string]ModelPrice `json:"models"`
+	ServiceTiers map[string]float64    `json:"service_tiers"`
+	UpdatedAt    string                `json:"updated_at"`
+	Unit         string                `json:"unit"`
+	Models       map[string]ModelPrice `json:"models"`
 }
 
 type IngestRecord struct {
+	Ts            int64    `json:"ts,omitempty"`
+	Sid           string   `json:"sid,omitempty"`
+	ServiceTier   string   `json:"service_tier"`
 	Date          string   `json:"date"`
 	Tool          string   `json:"tool"`
 	Account       string   `json:"account"`
@@ -61,15 +64,30 @@ type IngestRecord struct {
 	Reasoning     int64    `json:"reasoning"`
 }
 
+type IngestEvent = IngestRecord
+
+type IngestSession struct {
+	Sid       string `json:"sid"`
+	ParentSid string `json:"parent_sid"`
+	Tool      string `json:"tool"`
+	Title     string `json:"title"`
+	Cwd       string `json:"cwd"`
+}
+
 type IngestPayload struct {
-	SchemaVersion int            `json:"schema_version"`
-	Machine       string         `json:"machine"`
-	Label         string         `json:"label"`
-	MachineLabel  string         `json:"machine_label"`
-	Icon          string         `json:"icon"`
-	MinDate       string         `json:"min_date"`
-	Notes         []string       `json:"notes"`
-	Records       []IngestRecord `json:"records"`
+	MaxDate       string          `json:"max_date,omitempty"`
+	MinTs         int64           `json:"min_ts,omitempty"`
+	MaxTs         int64           `json:"max_ts,omitempty"`
+	Events        []IngestEvent   `json:"events"`
+	Sessions      []IngestSession `json:"sessions"`
+	SchemaVersion int             `json:"schema_version"`
+	Machine       string          `json:"machine"`
+	Label         string          `json:"label"`
+	MachineLabel  string          `json:"machine_label"`
+	Icon          string          `json:"icon"`
+	MinDate       string          `json:"min_date"`
+	Notes         []string        `json:"notes"`
+	Records       []IngestRecord  `json:"records"`
 }
 
 type MachineOut struct {
@@ -82,6 +100,11 @@ type MachineOut struct {
 }
 
 type RecordOut struct {
+	Bucket         string  `json:"bucket,omitempty"`
+	ServiceTier    string  `json:"service_tier"`
+	TierMultiplier float64 `json:"tier_multiplier"`
+	CostBase       float64 `json:"cost_base"`
+	CostTierExtra  float64 `json:"cost_tier_extra"`
 	Date           string  `json:"date"`
 	Tool           string  `json:"tool"`
 	Account        string  `json:"account"`
@@ -113,6 +136,9 @@ type RecordOut struct {
 }
 
 type UsageResponse struct {
+	HasEventStore bool         `json:"has_event_store"`
+	MinEventTs    int64        `json:"min_event_ts"`
+	MaxEventTs    int64        `json:"max_event_ts"`
 	SchemaVersion int          `json:"schema_version"`
 	GeneratedAt   string       `json:"generated_at"`
 	Days          int          `json:"days"`
@@ -134,7 +160,8 @@ type Server struct {
 }
 
 func round6(v float64) float64 {
-	return math.Round(v*1e6) / 1e6
+	// Round half away from zero after stabilizing sub-microdollar ties.
+	return math.Round(math.Round(v*1e9)/1000) / 1e6
 }
 
 func lookupPrice(modelID string, models map[string]ModelPrice) (ModelPrice, bool) {
@@ -154,6 +181,68 @@ func lookupPrice(modelID string, models map[string]ModelPrice) (ModelPrice, bool
 		return models[bestKey], true
 	}
 	return ModelPrice{}, false
+}
+
+var tierDefaults = map[string]float64{"standard": 1, "fast": 2, "ultrafast": 6, "batch": 0.5, "flex": 0.5}
+
+func normalizeServiceTier(value string) string {
+	switch strings.ToLower(strings.TrimSpace(value)) {
+	case "", "standard", "default", "auto":
+		return "standard"
+	case "priority", "fast":
+		return "fast"
+	case "ultrafast", "ultra-fast", "ultra_fast":
+		return "ultrafast"
+	case "flex":
+		return "flex"
+	case "batch":
+		return "batch"
+	}
+	return ""
+}
+
+func (r *RecordOut) price(doc PricingDoc) {
+	r.rawPrice(doc)
+	r.roundCosts()
+}
+
+func (r *RecordOut) roundCosts() {
+	r.CostBase, r.CostTotal, r.CostTierExtra = round6(r.CostBase), round6(r.CostTotal), round6(r.CostTierExtra)
+	r.CostUncached, r.CostCacheWrite, r.CostCacheRead = round6(r.CostUncached), round6(r.CostCacheWrite), round6(r.CostCacheRead)
+	r.CostOutput, r.CostReasoning, r.CostSaved = round6(r.CostOutput), round6(r.CostReasoning), round6(r.CostSaved)
+}
+
+func (r *RecordOut) rawPrice(doc PricingDoc) {
+	r.CacheWrite = r.CacheWrite5m + r.CacheWrite1h
+	r.TotalInput = r.InputUncached + r.CacheRead + r.CacheWrite
+	r.TotalTokens = r.TotalInput + r.Output
+	p, ok := lookupPrice(r.Model, doc.Models)
+	r.Priced, r.TierMultiplier = ok, 1
+	if !ok {
+		return
+	}
+	if tier := r.ServiceTier; tier != "standard" {
+		if mult, found := p.TierMultipliers[tier]; found {
+			r.TierMultiplier = mult
+		} else if !p.StrictTiers {
+			r.TierMultiplier = tierDefaults[tier]
+			if mult, found := doc.ServiceTiers[tier]; found {
+				r.TierMultiplier = mult
+			}
+		}
+	}
+	inputs := float64(r.InputUncached) * p.Input
+	writes := float64(r.CacheWrite5m)*p.CacheWrite5m + float64(r.CacheWrite1h)*p.CacheWrite1h
+	reads := float64(r.CacheRead) * p.CacheRead
+	output := float64(r.Output) * p.Output
+	base := inputs + writes + reads + output
+	usd := func(v float64) float64 { return v * r.TierMultiplier / 1e6 }
+	r.CostBase = base / 1e6
+	r.CostTierExtra = base * (r.TierMultiplier - 1) / 1e6
+	r.CostTotal = usd(base)
+	r.CostUncached, r.CostCacheRead, r.CostCacheWrite, r.CostOutput = usd(inputs), usd(reads), usd(writes), usd(output)
+	r.CostSaved = usd(float64(r.CacheRead) * max(0, p.Input-p.CacheRead))
+	r.CostReasoning = usd(float64(r.Reasoning) * p.Output)
 }
 
 func initDB(dbPath string) (*sql.DB, error) {
@@ -179,41 +268,9 @@ func initDB(dbPath string) (*sql.DB, error) {
 			return nil, fmt.Errorf("pragma %s: %w", p, err)
 		}
 	}
-	schema := `
-	CREATE TABLE IF NOT EXISTS machines (
-		id TEXT PRIMARY KEY,
-		label TEXT NOT NULL,
-		icon TEXT NOT NULL DEFAULT 'linux',
-		status TEXT NOT NULL DEFAULT 'ok',
-		records_count INTEGER NOT NULL DEFAULT 0,
-		last_seen_at TEXT NOT NULL
-	);
-	CREATE TABLE IF NOT EXISTS daily_usage (
-		machine TEXT NOT NULL,
-		date TEXT NOT NULL,
-		tool TEXT NOT NULL,
-		account TEXT NOT NULL,
-		family TEXT NOT NULL,
-		model TEXT NOT NULL,
-		effort TEXT NOT NULL DEFAULT 'unset',
-		effort_raw TEXT NOT NULL DEFAULT '',
-		calls INTEGER NOT NULL DEFAULT 0,
-		sids_json TEXT NOT NULL DEFAULT '[]',
-		input_uncached INTEGER NOT NULL DEFAULT 0,
-		cache_write_5m INTEGER NOT NULL DEFAULT 0,
-		cache_write_1h INTEGER NOT NULL DEFAULT 0,
-		cache_read INTEGER NOT NULL DEFAULT 0,
-		output INTEGER NOT NULL DEFAULT 0,
-		reasoning INTEGER NOT NULL DEFAULT 0,
-		updated_at TEXT NOT NULL,
-		PRIMARY KEY (machine, date, tool, account, family, model, effort, effort_raw)
-	);
-	CREATE INDEX IF NOT EXISTS idx_daily_usage_date ON daily_usage(date);
-	CREATE INDEX IF NOT EXISTS idx_daily_usage_machine_date ON daily_usage(machine, date);
-	`
-	if _, err := db.Exec(schema); err != nil {
+	if err := migrate(db); err != nil {
 		db.Close()
-		return nil, fmt.Errorf("create schema: %w", err)
+		return nil, fmt.Errorf("migrate: %w", err)
 	}
 	return db, nil
 }
@@ -255,8 +312,11 @@ func writeJSON(w http.ResponseWriter, status int, v any) {
 func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	var machinesCnt, recCnt int64
 	var lastSeen sql.NullString
-	_ = s.db.QueryRow("SELECT COUNT(*), MAX(last_seen_at) FROM machines").Scan(&machinesCnt, &lastSeen)
-	_ = s.db.QueryRow("SELECT COUNT(*) FROM daily_usage").Scan(&recCnt)
+	err := s.db.QueryRowContext(r.Context(), "SELECT COUNT(*), MAX(last_seen_at), (SELECT COUNT(*) FROM daily_usage) FROM machines").Scan(&machinesCnt, &lastSeen, &recCnt)
+	if err != nil {
+		fail(w, 500, err)
+		return
+	}
 	writeJSON(w, http.StatusOK, map[string]any{
 		"ok":          true,
 		"mode":        "go-sqlite",
@@ -266,294 +326,105 @@ func (s *Server) handleHealth(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
-func (s *Server) handleIngest(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodPost {
-		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
-		return
-	}
-	if !s.checkBearer(r) {
-		writeJSON(w, http.StatusUnauthorized, map[string]string{"error": "unauthorized"})
-		return
-	}
-
-	var reader io.Reader = io.LimitReader(r.Body, 32<<20)
-	if strings.EqualFold(strings.TrimSpace(r.Header.Get("Content-Encoding")), "gzip") {
-		gz, err := gzip.NewReader(reader)
-		if err != nil {
-			writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid gzip stream"})
-			return
-		}
-		defer gz.Close()
-		reader = io.LimitReader(gz, 64<<20)
-	}
-
-	body, err := io.ReadAll(reader)
+func (s *Server) handleUsage(w http.ResponseWriter, r *http.Request) {
+	q, err := parseQuery(r, "usage")
 	if err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "failed to read body"})
+		fail(w, 400, err)
 		return
 	}
-	var payload IngestPayload
-	if err := json.Unmarshal(body, &payload); err != nil {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "invalid json: " + err.Error()})
-		return
-	}
-	payload.Machine = strings.TrimSpace(payload.Machine)
-	if payload.Machine == "" {
-		writeJSON(w, http.StatusBadRequest, map[string]string{"error": "missing machine id"})
-		return
-	}
-	label := strings.TrimSpace(payload.Label)
-	if label == "" {
-		label = strings.TrimSpace(payload.MachineLabel)
-	}
-	if label == "" {
-		label = payload.Machine
-	}
-	icon := strings.TrimSpace(payload.Icon)
-	if icon == "" {
-		icon = "linux"
-	}
-
-	nowStr := time.Now().In(s.loc).Format(time.RFC3339)
-
-	s.writeMu.Lock()
-	defer s.writeMu.Unlock()
-
-	tx, err := s.db.Begin()
+	pricing, err := s.loadPricing()
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		fail(w, 500, err)
+		return
+	}
+	now := time.Now().In(s.loc)
+	resp := UsageResponse{SchemaVersion: 2, Days: q.days, Pricing: pricing, Machines: []MachineOut{}, Records: []RecordOut{}}
+	for i := q.days - 1; i >= 0; i-- {
+		resp.Dates = append(resp.Dates, now.AddDate(0, 0, -i).Format(time.DateOnly))
+	}
+	tx, err := s.db.BeginTx(r.Context(), &sql.TxOptions{ReadOnly: true})
+	if err != nil {
+		fail(w, 500, err)
 		return
 	}
 	defer tx.Rollback()
-
-	// Atomic window replacement when min_date is supplied; additive UPSERT when empty (e.g. partial scan)
-	if payload.MinDate != "" {
-		if _, err := tx.Exec("DELETE FROM daily_usage WHERE machine = ? AND date >= ?", payload.Machine, payload.MinDate); err != nil {
-			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
-			return
-		}
-	}
-
-	stmt, err := tx.Prepare(`
-		INSERT INTO daily_usage (
-			machine, date, tool, account, family, model, effort, effort_raw,
-			calls, sids_json, input_uncached, cache_write_5m, cache_write_1h,
-			cache_read, output, reasoning, updated_at
-		) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-		ON CONFLICT(machine, date, tool, account, family, model, effort, effort_raw) DO UPDATE SET
-			calls = excluded.calls,
-			sids_json = excluded.sids_json,
-			input_uncached = excluded.input_uncached,
-			cache_write_5m = excluded.cache_write_5m,
-			cache_write_1h = excluded.cache_write_1h,
-			cache_read = excluded.cache_read,
-			output = excluded.output,
-			reasoning = excluded.reasoning,
-			updated_at = excluded.updated_at
-	`)
+	rows, err := tx.Query("SELECT id,label,icon,status,records_count,last_seen_at FROM machines ORDER BY records_count DESC,id")
 	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
-		return
-	}
-	defer stmt.Close()
-
-	for _, rec := range payload.Records {
-		ef := rec.Effort
-		if ef == "" {
-			ef = "unset"
-		}
-		acc := rec.Account
-		if acc == "" {
-			acc = "default"
-		}
-		sidsBytes, _ := json.Marshal(rec.Sids)
-		if len(rec.Sids) == 0 {
-			sidsBytes = []byte("[]")
-		}
-		if _, err := stmt.Exec(
-			payload.Machine, rec.Date, rec.Tool, acc, rec.Family, rec.Model,
-			ef, rec.EffortRaw, rec.Calls, string(sidsBytes),
-			rec.InputUncached, rec.CacheWrite5m, rec.CacheWrite1h,
-			rec.CacheRead, rec.Output, rec.Reasoning, nowStr,
-		); err != nil {
-			writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
-			return
-		}
-	}
-
-	var totalForMachine int64
-	_ = tx.QueryRow("SELECT COUNT(*) FROM daily_usage WHERE machine = ?", payload.Machine).Scan(&totalForMachine)
-
-	if _, err := tx.Exec(`
-		INSERT INTO machines (id, label, icon, status, records_count, last_seen_at)
-		VALUES (?, ?, ?, 'ok', ?, ?)
-		ON CONFLICT(id) DO UPDATE SET
-			label = excluded.label,
-			icon = excluded.icon,
-			status = 'ok',
-			records_count = excluded.records_count,
-			last_seen_at = excluded.last_seen_at
-	`, payload.Machine, label, icon, totalForMachine, nowStr); err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
-		return
-	}
-
-	if err := tx.Commit(); err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
-		return
-	}
-
-	log.Printf("ingest ok: machine=%s min_date=%s upserted=%d total=%d", payload.Machine, payload.MinDate, len(payload.Records), totalForMachine)
-	writeJSON(w, http.StatusOK, map[string]any{
-		"ok":       true,
-		"machine":  payload.Machine,
-		"upserted": len(payload.Records),
-		"total":    totalForMachine,
-	})
-}
-
-func (s *Server) handleUsage(w http.ResponseWriter, r *http.Request) {
-	if r.Method != http.MethodGet {
-		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
-		return
-	}
-	days := 180
-	if q := r.URL.Query().Get("days"); q != "" {
-		if v, err := strconv.Atoi(q); err == nil && v >= 1 && v <= 730 {
-			days = v
-		}
-	}
-
-	pricing, err := s.loadPricing()
-	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "pricing load failed: " + err.Error()})
-		return
-	}
-
-	now := time.Now().In(s.loc)
-	dates := make([]string, days)
-	for i := 0; i < days; i++ {
-		d := now.AddDate(0, 0, -(days-1-i))
-		dates[i] = d.Format("2006-01-02")
-	}
-	minDate := dates[0]
-
-	machineLabels := map[string]string{}
-	machines := []MachineOut{}
-	mRows, err := s.db.Query("SELECT id, label, icon, status, records_count, last_seen_at FROM machines")
-	if err == nil {
-		defer mRows.Close()
-		for mRows.Next() {
-			var m MachineOut
-			if err := mRows.Scan(&m.ID, &m.Label, &m.Icon, &m.Status, &m.Records, &m.LastSeenAt); err == nil {
-				machines = append(machines, m)
-				machineLabels[m.ID] = m.Label
-			}
-		}
-	}
-	sort.Slice(machines, func(i, j int) bool {
-		if machines[i].Records != machines[j].Records {
-			return machines[i].Records > machines[j].Records
-		}
-		return machines[i].ID < machines[j].ID
-	})
-
-	var latestSync string
-	for _, m := range machines {
-		if m.LastSeenAt > latestSync {
-			latestSync = m.LastSeenAt
-		}
-	}
-	if latestSync == "" {
-		latestSync = now.Format(time.RFC3339)
-	}
-
-	rows, err := s.db.Query(`
-		SELECT machine, date, tool, account, family, model, effort, effort_raw,
-		       calls, sids_json, input_uncached, cache_write_5m, cache_write_1h,
-		       cache_read, output, reasoning
-		FROM daily_usage
-		WHERE date >= ?
-		ORDER BY date ASC, machine ASC, tool ASC, model ASC
-	`, minDate)
-	if err != nil {
-		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": err.Error()})
+		fail(w, 500, err)
 		return
 	}
 	defer rows.Close()
-
-	sidMap := make(map[string]int, 1024)
-	records := make([]RecordOut, 0, 1024)
-	const million = 1_000_000.0
-
 	for rows.Next() {
-		var r RecordOut
-		var sidsJSON string
-		if err := rows.Scan(
-			&r.Machine, &r.Date, &r.Tool, &r.Account, &r.Family, &r.Model,
-			&r.Effort, &r.EffortRaw, &r.Calls, &sidsJSON,
-			&r.InputUncached, &r.CacheWrite5m, &r.CacheWrite1h,
-			&r.CacheRead, &r.Output, &r.Reasoning,
-		); err != nil {
-			continue
+		var m MachineOut
+		if err = rows.Scan(&m.ID, &m.Label, &m.Icon, &m.Status, &m.Records, &m.LastSeenAt); err != nil {
+			fail(w, 500, err)
+			return
 		}
-		if lbl, ok := machineLabels[r.Machine]; ok {
-			r.MachineLabel = lbl
-		} else {
-			r.MachineLabel = r.Machine
+		resp.Machines = append(resp.Machines, m)
+		if m.LastSeenAt > resp.GeneratedAt {
+			resp.GeneratedAt = m.LastSeenAt
 		}
-
-		var rawSids []string
-		_ = json.Unmarshal([]byte(sidsJSON), &rawSids)
-		r.SidIDs = make([]int, 0, len(rawSids))
-		for _, sVal := range rawSids {
-			full := r.Machine + ":" + sVal
-			id, ok := sidMap[full]
-			if !ok {
-				id = len(sidMap)
-				sidMap[full] = id
-			}
-			r.SidIDs = append(r.SidIDs, id)
-		}
-
-		r.CacheWrite = r.CacheWrite5m + r.CacheWrite1h
-		r.TotalInput = r.InputUncached + r.CacheWrite + r.CacheRead
-		r.TotalTokens = r.TotalInput + r.Output
-
-		if p, ok := lookupPrice(r.Model, pricing.Models); ok {
-			r.Priced = true
-			cIn := (float64(r.InputUncached) / million) * p.Input
-			cCW := (float64(r.CacheWrite5m)/million)*p.CacheWrite5m + (float64(r.CacheWrite1h)/million)*p.CacheWrite1h
-			cCR := (float64(r.CacheRead) / million) * p.CacheRead
-			cOut := (float64(r.Output) / million) * p.Output
-			cReas := (float64(r.Reasoning) / million) * p.Output
-			diff := p.Input - p.CacheRead
-			if diff < 0 {
-				diff = 0
-			}
-			cSaved := (float64(r.CacheRead) / million) * diff
-
-			r.CostUncached = round6(cIn)
-			r.CostCacheWrite = round6(cCW)
-			r.CostCacheRead = round6(cCR)
-			r.CostOutput = round6(cOut)
-			r.CostReasoning = round6(cReas)
-			r.CostTotal = round6(cIn + cCW + cCR + cOut)
-			r.CostSaved = round6(cSaved)
-		}
-
-		records = append(records, r)
 	}
+	if err = rows.Err(); err != nil {
+		fail(w, 500, err)
+		return
+	}
+	if resp.GeneratedAt == "" {
+		resp.GeneratedAt = now.Format(time.RFC3339)
+	}
+	err = tx.QueryRow("SELECT COALESCE((SELECT min(ts) FROM usage_events),0), COALESCE((SELECT max(ts) FROM usage_events),0)").Scan(&resp.MinEventTs, &resp.MaxEventTs)
+	if err != nil {
+		fail(w, 500, err)
+		return
+	}
+	resp.HasEventStore = resp.MinEventTs > 0
+	resp.Records, err = readDaily(tx, resp.Dates[0], resp.Dates[q.days-1], pricing)
+	if err != nil {
+		fail(w, 500, err)
+		return
+	}
+	if err = tx.Commit(); err != nil {
+		fail(w, 500, err)
+		return
+	}
+	writeJSON(w, 200, resp)
+}
 
-	writeJSON(w, http.StatusOK, UsageResponse{
-		SchemaVersion: 1,
-		GeneratedAt:   latestSync,
-		Days:          days,
-		Dates:         dates,
-		Machines:      machines,
-		Pricing:       pricing,
-		Records:       records,
-	})
+func readDaily(tx *sql.Tx, start, end string, pricing PricingDoc) ([]RecordOut, error) {
+	rows, err := tx.Query(`SELECT d.machine,COALESCE(m.label,d.machine),d.date,d.tool,d.account,d.family,d.model,d.effort,d.effort_raw,d.service_tier,
+      d.calls,d.input_uncached,d.cache_write_5m,d.cache_write_1h,d.cache_read,d.output,d.reasoning,d.sids_json
+      FROM daily_usage d LEFT JOIN machines m ON d.machine=m.id WHERE d.date BETWEEN ? AND ?
+      ORDER BY d.date,d.machine,d.tool,d.model,d.service_tier`, start, end)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	ids := map[sessionKey]int{}
+	records := []RecordOut{}
+	for rows.Next() {
+		var rec RecordOut
+		var raw string
+		if err = rows.Scan(&rec.Machine, &rec.MachineLabel, &rec.Date, &rec.Tool, &rec.Account, &rec.Family, &rec.Model, &rec.Effort, &rec.EffortRaw, &rec.ServiceTier,
+			&rec.Calls, &rec.InputUncached, &rec.CacheWrite5m, &rec.CacheWrite1h, &rec.CacheRead, &rec.Output, &rec.Reasoning, &raw); err != nil {
+			return nil, err
+		}
+		var sids []string
+		if err = json.Unmarshal([]byte(raw), &sids); err != nil {
+			return nil, err
+		}
+		rec.SidIDs = make([]int, 0, len(sids))
+		for _, sid := range sids {
+			key := sessionKey{rec.Machine, sid}
+			if _, ok := ids[key]; !ok {
+				ids[key] = len(ids)
+			}
+			rec.SidIDs = append(rec.SidIDs, ids[key])
+		}
+		sort.Ints(rec.SidIDs)
+		rec.price(pricing)
+		records = append(records, rec)
+	}
+	return records, rows.Err()
 }
 
 func (s *Server) handleRefresh(w http.ResponseWriter, r *http.Request) {
@@ -574,6 +445,10 @@ func (s *Server) handleRefresh(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request) {
+	if r.Method != http.MethodGet && r.Method != http.MethodHead {
+		writeJSON(w, http.StatusMethodNotAllowed, map[string]string{"error": "method not allowed"})
+		return
+	}
 	cleanPath := filepath.Clean("/" + r.URL.Path)
 	if cleanPath == "/" {
 		cleanPath = "/index.html"
@@ -604,10 +479,13 @@ func (s *Server) handleStatic(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) routes() http.Handler {
 	mux := http.NewServeMux()
-	mux.HandleFunc("/api/health", s.handleHealth)
+	mux.HandleFunc("GET /api/health", s.handleHealth)
 	mux.HandleFunc("/api/ingest", s.handleIngest)
 	mux.HandleFunc("/api/v1/ingest", s.handleIngest)
-	mux.HandleFunc("/api/usage", s.handleUsage)
+	mux.HandleFunc("GET /api/usage", s.handleUsage)
+	for _, name := range []string{"range", "scrubber", "calls", "tasks"} {
+		mux.HandleFunc("GET /api/"+name, s.handleQuery)
+	}
 	mux.HandleFunc("/api/refresh", s.handleRefresh)
 	mux.HandleFunc("/", s.handleStatic)
 	return mux
@@ -628,9 +506,11 @@ func main() {
 		token = strings.TrimSpace(os.Getenv("INGEST_TOKEN"))
 	}
 	if token == "" && *tokenFile != "" {
-		if b, err := os.ReadFile(*tokenFile); err == nil {
-			token = strings.TrimSpace(string(b))
+		b, err := os.ReadFile(*tokenFile)
+		if err != nil || strings.TrimSpace(string(b)) == "" {
+			log.Fatal("ingest token file is unreadable or empty")
 		}
+		token = strings.TrimSpace(string(b))
 	}
 
 	loc := time.Local
@@ -662,7 +542,7 @@ func main() {
 		Handler:           srv.routes(),
 		ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout:       30 * time.Second,
-		WriteTimeout:      60 * time.Second,
+		WriteTimeout:      120 * time.Second,
 		IdleTimeout:       90 * time.Second,
 	}
 

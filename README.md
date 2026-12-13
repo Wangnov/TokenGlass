@@ -2,7 +2,7 @@
 
 # TokenGlass
 
-**Swiss-editorial AI coding token telemetry dashboard, 5-tier thinking-effort cost analyzer, and shareable 9:16 / 3:4 / 16:10 poster studio.**
+**Track AI coding usage and estimated cost across machines, trace tasks down to individual calls, and share a branded PNG from a bilingual dashboard.**
 
 [![CI](https://github.com/Wangnov/TokenGlass/actions/workflows/ci.yml/badge.svg)](https://github.com/Wangnov/TokenGlass/actions/workflows/ci.yml)
 [![License: MIT](https://img.shields.io/badge/License-MIT-0ACDE7.svg)](LICENSE)
@@ -10,66 +10,71 @@
 [![Go 1.22+](https://img.shields.io/badge/Go%20Server-~18MB%20RAM%20(SQLite%20WAL)-00ADD8.svg)](deploy/DEPLOY.md)
 [![Agent Skill](https://img.shields.io/badge/Agent--Native-SKILL.md-F3B81B.svg)](SKILL.md)
 
-**English** · [简体中文](README.zh-CN.md) · [Deploy Guide](deploy/DEPLOY.md) · [Schema v1](SCHEMA.md) · [Agent Skill](SKILL.md)
+**English** · [简体中文](README.zh-CN.md) · [Deploy Guide](deploy/DEPLOY.md) · [Schema v2](SCHEMA.md) · [Agent Skill](SKILL.md)
 
 </div>
 
 <p align="center">
-  <img src="docs/screenshots/dashboard-dark.png" alt="TokenGlass Liquid Glass Dashboard — Dark Obsidian Cyan" width="49%" />
-  <img src="docs/screenshots/dashboard-light.png" alt="TokenGlass Liquid Glass Dashboard — Light Paper" width="49%" />
+  <img src="docs/screenshots/dashboard-dark.png" alt="TokenGlass Liquid Glass Dashboard · Dark Obsidian Cyan" width="49%" />
+  <img src="docs/screenshots/dashboard-light.png" alt="TokenGlass Liquid Glass Dashboard · Light Paper" width="49%" />
 </p>
 
 > All screenshots above are rendered from TokenGlass's built-in 180-day synthetic dataset (`python3 cli.py demo`). Zero real personal data is bundled in this repository.
 
 ---
 
-## Why TokenGlass?
+## Features at a glance
 
-Existing AI coding trackers already excel at CLI tables (`ccusage`), macOS menu-bar quota meters (`CodexBar`), and terminal leaderboards (`tokscale`). **TokenGlass complements them** by filling four gaps for engineers running multi-machine, multi-model AI workflows:
+| Question | Where to look |
+| --- | --- |
+| When did usage spike? | Precision time window, activity scrubber, multi-day heatmap selection and trend drill-down |
+| Which client made the calls? | Six client labels across Claude App, Claude Code CLI, Claude SDK, Codex App, Codex CLI and Codex Exec, plus Gemini CLI, OpenCode and daily ccusage imports |
+| What did acceleration cost? | Five service tiers, model multipliers, base cost and tier adjustments |
+| Which task drove usage? | Tasks groups roots and subagents. Calls shows token counts and cost for each event. |
+| What can I share? | English and Chinese, three presets, a light/dark toggle, display masking, three poster sizes and static export |
+| How can I extend it? | Go and SQLite WAL sync, the [data contract](SCHEMA.md) and the [collector guide](SKILL.md) |
 
-| Capability | Terminal CLI / TUI Trackers | Menu-Bar Quota Meters | **TokenGlass** |
-| --- | :---: | :---: | :---: |
-| **Swiss-Editorial GPU-Lite Liquid Glass Web UI** (Desktop + Mobile, Dark/Light, 3 Theme Presets) | — | — | **Yes** |
-| **Shareable 9:16 / 3:4 / 16:10 PNG Poster Studio** (Hide-Cost privacy toggle, custom handle & art) | — | — | **Yes** |
-| **5-Tier Thinking Effort Analytics** (`Max` / `High` / `Medium` / `Low` / `Off` + per-model avg cost/req) | — | — | **Yes** |
-| **Multi-Machine Self-Hosted Push Sync** (Single Go binary + SQLite WAL, ~18 MB RAM) | — | — | **Yes** |
-| **Ecosystem Interop** (`ccusage daily --json` pipe + Claude Code / Codex / Gemini CLI / OpenCode) | Partial | Partial | **Yes** |
-| **Agent-Native Customization Blueprint** (`SKILL.md` for Claude Code / Codex / Cursor / Antigravity) | — | — | **Yes** |
+## Key features
 
----
+### 1. Trace a time window down to a call
 
-## Key Features
+Choose **3H**, **24H** or **Today** on a live dashboard. Open **Custom** to drag either endpoint, move the entire window, or use the calendar and hour, minute and second wheels. Apply the selection to save its exact bounds in the URL as `from` and `to`. Today's chart marks **Now** and shades future hours.
 
-### 1. Thinking Effort & Per-Model Cost Drill-Down
-Provider naming shifts constantly (`xhigh`, `ultrathink`, `max`, `adaptive`, numeric `budgetTokens`). TokenGlass normalizes every vendor's effort signal into a durable **5-tier spectrum** (`Max`, `High`, `Medium`, `Low`, `Off`) while preserving raw tags, letting you expand any model to compare **average cost per request** and **reasoning token share** across effort tiers.
+Select one heatmap cell to jump to that day. Drag or Shift-click to extend the selection on desktop. On touch screens, enable **Select days** and tap the two endpoints. Review the totals before applying the range. Select a trend bar to inspect calls in that bucket.
+
+**Tasks** groups root sessions and subagents by machine. Expand a task to compare session cost shares and open the call log for that tree. Both lists support search, tier filters, pagination and sorting by cost, tokens or recency. Clear the chip to leave the drill-down.
+
+### 2. Compare service prices and reasoning effort
+
+The five billing tiers are `standard`, `fast`, `ultrafast`, `flex` and `batch`. Their defaults are 1×, 2×, 6×, 0.5× and 0.5×. Model-specific pricing takes precedence. See **API Pricing** for supported multipliers. Expand a call to inspect uncached input, cache reads and writes, output, reasoning and the adjustment to base cost. Reasoning is included in output.
+
+Thinking effort has a separate scale of Max, High, Medium, Low and Off. Raw values and unset entries are preserved. Expand a model to compare average cost per request and reasoning share across effort levels.
 
 <p align="center">
   <img src="docs/screenshots/thinking-effort-drilldown.png" alt="Token Composition and 5-Tier Thinking Effort Drill-Down" width="92%" />
 </p>
 
-### 2. Swiss-Editorial Shareable Poster Studio
-Export crisp, anti-overflow PNG posters directly from the browser in **9:16 Story (`1080×1920`)**, **3:4 Card (`1080×1440`)**, and **16:10 Wide (`1280×800`)** formats:
-- **Procedural Canvas 2D Optical Glass Ribbon** — zero external copyrighted assets, automatically tinted to your active preset (`Obsidian Cyan`, `Swiss Paper`, or `Emerald Mono`), plus optional **Clean Grid** or **Custom Art upload**.
-- **Privacy-First Controls** — one-click **Hide Cost** mode, customizable footer handle, and an unmistakable **`Last XX Days`** window badge (no misleading streak counters).
+### 3. Poster Studio
+
+The poster follows the active filters and time window, including Today, Last 3H or a custom interval. Render PNGs locally in 9:16 (1080×1920), 3:4 (1080×1440) or 16:10 (1280×800). Choose Obsidian Cyan, Swiss Paper or Emerald Mono with a ribbon, grid or uploaded background. Edit the footer handle and use **Hide Cost** before sharing.
 
 <p align="center">
-  <img src="docs/screenshots/poster-story-dark.png" alt="TokenGlass 9:16 Story Dark Poster — Obsidian Cyan" height="440" />
+  <img src="docs/screenshots/poster-story-dark.png" alt="TokenGlass 9:16 Story Dark Poster · Obsidian Cyan" height="440" />
   &nbsp;&nbsp;
-  <img src="docs/screenshots/poster-landscape-light.png" alt="TokenGlass 16:10 Wide Light Poster — Swiss Paper" height="440" />
+  <img src="docs/screenshots/poster-landscape-light.png" alt="TokenGlass 16:10 Wide Light Poster · Swiss Paper" height="440" />
 </p>
 
-### 3. Production-Hardened Telemetry Engineering
-- **GPU-Lite Liquid Glass**: Single-pass hardware-composited `backdrop-filter` + pure CSS/SVG optical geometry — 60 fps scrolling with zero SVG `<feDisplacementMap>` jank.
-- **3 Families × 4 Tiers OKLCH Color System**: Monotonic sequential lightness within vendor hue anchors (Claude terracotta orange, GPT emerald green, Gemini violet, DeepSeek/Other indigo) so flagship vs. lightweight models read at a glance.
-- **Zero-Double-Counting Collectors**: Deduplicates Claude Code streaming chunks by `(requestId, message.id)` keeping max `output_tokens`; computes exact cumulative deltas for Codex CLI; supports Python 3.9+ ISO timestamps.
-- **macOS TCC Safety Guard**: Automatically omits `min_date` on `PermissionError` partial scans so remote Go+SQLite history is updated via additive `UPSERT` instead of wiped.
-- **Transparent Official API Pricing**: Ships `pricing.json` with longest-prefix snapshot matching (`scripts/sync_pricing.py` for diffs) and flags any unpriced model explicitly with an `Unpriced` badge.
+### 4. Collection and pricing
+
+Claude streaming records are deduplicated by request and message. Codex converts cumulative counters to deltas and reads both active and archived `.jsonl` and `.jsonl.zst` logs. Compressed logs require the `zstd` executable on PATH. Partial scans update matching rows without replacing whole windows.
+
+`pricing.json` uses exact model IDs followed by longest-prefix matching. The dashboard flags unpriced models. Cost represents estimated API value and may differ from a subscription bill.
 
 ---
 
 ## 10-Second Quickstart
 
-Zero external Python packages required (Python 3.9+ stdlib only):
+The demo and uncompressed logs need only the Python 3.9+ standard library.
 
 ```bash
 git clone https://github.com/Wangnov/TokenGlass.git
@@ -79,7 +84,7 @@ cd TokenGlass
 python3 cli.py demo --open
 
 # 2. Or scan your own local Claude Code / Codex / Gemini CLI / OpenCode logs
-python3 cli.py serve --open
+python3 cli.py serve --no-titles --open
 ```
 
 ### Pipe Directly from `ccusage`
@@ -95,6 +100,8 @@ python3 cli.py export --out dist/
 # Or preview with synthetic demo data:
 python3 cli.py export --demo --out dist/
 ```
+
+Static pages load `data/usage.json` directly. They retain daily presets, the heatmap, rankings and posters. Tasks and Calls explain why event details are unavailable. Preview locally with `python3 -m http.server 8080 --directory dist`.
 
 ---
 
@@ -113,6 +120,7 @@ python3 cli.py push \
   --token "$TOKENGLASS_TOKEN" \
   --machine-id macbook-pro \
   --machine-label "MacBook Pro" \
+  --no-titles \
   --machine-icon macbook
 ```
 
@@ -142,7 +150,14 @@ window.TOKENGLASS_CONFIG = {
 
 ## Privacy & Verification
 
-TokenGlass reads **only token counters, model IDs, timestamps, and effort metadata** — never prompt text, code snippets, or repository contents. Multi-profile folder names containing email addresses are hashed automatically.
+| Control | What it protects |
+| --- | --- |
+| Mask details | Conceals session titles, folders and task chip titles on screen. Requests and responses may still contain sensitive data. |
+| `serve --no-titles` and `push --no-titles` | Keep parent links while skipping titles and working directories. Default collection may derive a Claude title from a user message excerpt. The flag does not erase previous uploads. |
+| `export` | Publishes allowlisted daily data without session titles, paths, raw session IDs or event details. Real hosts and accounts are replaced. |
+| Hide Cost | Removes poster amounts. Token counts, selected scope, host labels and the footer remain visible. |
+
+Restrict live read endpoints and access logs. The ingest token only protects ingestion. Review branding, custom prices and aggregate activity before publishing a static bundle.
 
 Before publishing a fork or static export, run the built-in test suite and anti-leak privacy audit:
 

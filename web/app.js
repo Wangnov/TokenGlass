@@ -1,3 +1,4 @@
+import { createTimePanel, dayBounds, localStamp, markNow, nowSec, quickWindow, rangeURL, validWindow } from "./time-window.js";
 import { LiquidGlass } from "./liquid-glass.js";
 import { renderSharePoster } from "./poster.js";
 
@@ -22,6 +23,125 @@ const PRESET_NAMES = {
 
 const I18N = {
   en: {
+    metric: "Display metric",
+    theme: "Toggle light or dark mode",
+    dates: "Time window",
+    filters: "Filters",
+    metrics: "Key metrics",
+    formula: "Cache hit formula",
+    levels: "Activity legend",
+    grid: "Activity calendar",
+    activity: "Activity summary",
+    trend: "Usage trend",
+    dimension: "Group by",
+    legend: "Series legend",
+    ranking: "Rankings and API pricing",
+    views: "Detail views",
+    ratio: "Poster aspect ratio",
+    brightness: "Poster appearance",
+    costPrivacy: "Cost visibility",
+    preset: "Theme preset",
+    backdrop: "Backdrop style",
+    preview: "Poster preview",
+    language: "Switch language",
+    lightMode: "Switch to light mode",
+    darkMode: "Switch to dark mode",
+    cycleTheme: "Change preset",
+    lastSync: "Last sync",
+    loading: "Loading…",
+    failed: "Unable to load data. Please try again.",
+    retry: "Retry",
+    copyFail: "Copy unavailable. Use Download PNG.",
+    copyLink: "Copy link",
+    linkFail: "Unable to copy. Apply the window and copy the address.",
+    today: "Today",
+    hour3: "3H",
+    hour24: "24H",
+    hour48: "48H",
+    oneDay: "1D",
+    zoom14: "14D",
+    zoom180: "180D",
+    last3: "Last 3H",
+    last24: "Last 24H",
+    custom: "Custom",
+    precise: "Time window",
+    pan: "Drag to move this window",
+    collapse: "Collapse",
+    close: "Close",
+    presetNames: PRESET_NAMES,
+    defaultAccount: "Default",
+    zoom: "Scrubber scale",
+    noCalls: "No calls in this interval",
+    start: "From",
+    end: "To",
+    now: "Now",
+    apply: "Apply window",
+    prevMonth: "Previous month",
+    nextMonth: "Next month",
+    hour: "Hour",
+    minute: "Minute",
+    second: "Second",
+    cancel: "Cancel",
+    setTime: "Set time",
+    dayStart: "Start of day",
+    dayEnd: "End of day",
+    invalidTime: "Choose a valid interval of at most 3,660 days.",
+    fallback: "Only daily totals are available for this period.",
+    trendLive: "Select a bar to see its calls. Use the legend to toggle series.",
+    selectDays: "Select days",
+    selectHint: "Drag or Shift-click to extend. On touch screens, select a start and end date.",
+    jump: "Jump to this day",
+    clear: "Clear selection",
+    tier: "Tier",
+    groupService: "By Tier",
+    supported: "Service tiers",
+    tierAll: "All tiers",
+    accelerated: "Accelerated",
+    standard: "Standard",
+    fast: "⚡ Fast",
+    ultrafast: "⚡ Ultrafast",
+    flex: "Flex",
+    batch: "Batch",
+    premium: "Speed premium",
+    discount: "Tier discount",
+    base: "Base cost",
+    tierNet: "Net tier adjustment",
+    tabTasks: "Tasks",
+    tabCalls: "Calls",
+    tasksHint: "Root sessions and their subagents",
+    callsHint: "Expand a row to see tokens and costs",
+    dailyOnly: "This snapshot contains daily totals only. Run a live dashboard with events to inspect tasks and calls.",
+    search: "Search titles, folders, models or tools",
+    sort: "Sort by",
+    cost_desc: "Highest cost",
+    tokens_desc: "Most tokens",
+    ts_desc: "Most recent",
+    mask: "Mask details",
+    masked: "Masked",
+    maskHint: "Hide session titles and workspace paths on screen",
+    privateTitle: "Private session",
+    untitled: "Untitled session",
+    root: "Root session",
+    agent: "Subagent",
+    taskTree: "Task tree",
+    slice: "Time slice",
+    clearDrill: "Clear drill-down",
+    viewCalls: "View task call log →",
+    loadMore: "Load more",
+    reasoning: "Reasoning (in output)",
+    input: "Total input",
+    tokenUnit: "tokens",
+    taskCount: "tasks",
+    rowCount: "rows",
+    agentShare: "Subagent cost",
+    other: "Other",
+    unknown: "Unknown model",
+    cache5: "5 min",
+    cache60: "1 hour",
+    priceRatio: "Cache read vs. input",
+    contextLimit: "Up to 200K context",
+    inspect: (n) => `Inspect ${n} days`,
+    agentCount: (n) => `${n} subagent${n === 1 ? "" : "s"}`,
     metricTokens: "Tokens",
     metricCost: "Est. Cost",
     sharePoster: "Poster",
@@ -108,8 +228,8 @@ const I18N = {
     noData: "No data",
     noRecordsDay: "No requests on this day",
     noFilteredData: "No records match the active filters",
-    trendTitle: (d, metric, g) => `${d}-Day ${metric === "cost" ? "Est. Cost (USD)" : "Token Usage"} Trend (${g})`,
-    groupNames: { tool: "By Tool", machine: "By Host", family: "By Family", model: "By Model", effort: "By Effort" },
+    trendTitle: (d, metric, g) => `${d} · ${metric === "cost" ? "Est. Cost (USD)" : "Token Usage"} Trend (${g})`,
+    groupNames: { service_tier: "By Tier", tool: "By Tool", machine: "By Host", family: "By Family", model: "By Model", effort: "By Effort" },
     meanLabel: (v) => `Avg ${v}`,
     distHint: (t, c) => `${t} total · ${c} est. API value`,
     distSaveBadge: (c) => `Cache saved ${c}`,
@@ -118,6 +238,7 @@ const I18N = {
     distReasNote: (t, c) => `Includes ${t} reasoning · ~${c}`,
     costShare: (p) => `Cost ${p}`,
     rankHeads: {
+      tasks: "Tasks", calls: "Calls",
       model: "Model Rankings",
       tool: "Tool & Profile Breakdown",
       machine: "Host Breakdown",
@@ -130,7 +251,7 @@ const I18N = {
       tool: (n) => `${n} active tools (expand for host/profile breakdown)`,
       machine: (n) => `${n} hosts (expand for tools & model families)`,
       effort: "5-tier normalized spectrum (XHigh/Max · High · Medium/Auto · Low · Off)",
-      day: (n) => `Latest ${n} days summary`,
+      day: (n) => `${n} calendar days`,
       pricing: (n) => `${n} priced models (longest-prefix match supported)`,
     },
     tierLabels: { 4: "Flagship", 3: "Pro", 2: "Balanced", 1: "Fast" },
@@ -146,7 +267,7 @@ const I18N = {
     cachePct: (p) => `Cache ${p}%`,
     thinkPct: (p) => `Think ${p}%`,
     unpricedBadge: "Unpriced",
-    unpricedNotice: (list) => `Notice: ${list.length} model(s) not found in pricing.json (${list.join(", ")}). Their cost is reported as $0.00 — add them to pricing.json or run scripts/sync_pricing.py.`,
+    unpricedNotice: (list) => `Notice: ${list.length} model(s) not found in pricing.json (${list.join(", ")}). Their cost is reported as $0.00. Add them to pricing.json or run scripts/sync_pricing.py.`,
     callsFmt: (n) => `${n.toLocaleString()} reqs`,
     profilesFmt: (n) => `${n} profile${n === 1 ? "" : "s"}`,
     effortCompareTitle: "Thinking Effort Comparison (Avg Cost / Request & Reasoning Share)",
@@ -162,9 +283,128 @@ const I18N = {
     weekdaysShort: ["M", "", "W", "", "F", "", "S"],
     months: ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"],
     scopeAll: "All Hosts · All Tools · All Models",
-    pricingNote: "Unit: USD / 1M Tokens — Based on official Anthropic, OpenAI, Google Gemini & DeepSeek pricing schedules (excludes subscriptions or Batch 50% discounts).",
+    pricingNote: "USD per million tokens at standard rates. Model rates below override these defaults. Unlisted tiers on restricted models use 1×.",
   },
   zh: {
+    metric: "显示指标",
+    theme: "切换深浅色",
+    dates: "时间窗",
+    filters: "筛选",
+    metrics: "关键指标",
+    formula: "缓存命中率计算方式",
+    levels: "活跃度图例",
+    grid: "活跃日历",
+    activity: "活跃度汇总",
+    trend: "消耗趋势",
+    dimension: "分组方式",
+    legend: "趋势图例",
+    ranking: "排行与 API 价格",
+    views: "明细视图",
+    ratio: "海报画幅",
+    brightness: "海报明暗",
+    costPrivacy: "费用可见性",
+    preset: "主题预设",
+    backdrop: "背景样式",
+    preview: "海报预览",
+    language: "切换语言",
+    lightMode: "切换至浅色",
+    darkMode: "切换至深色",
+    cycleTheme: "切换主题",
+    lastSync: "最近同步",
+    loading: "加载中…",
+    failed: "数据加载失败，请重试。",
+    retry: "重试",
+    copyFail: "无法复制，请下载 PNG。",
+    copyLink: "复制链接",
+    linkFail: "复制失败，请应用时间窗后复制地址。",
+    today: "今天",
+    hour3: "3小时",
+    hour24: "24小时",
+    hour48: "48小时",
+    oneDay: "1天",
+    zoom14: "14天",
+    zoom180: "180天",
+    last3: "近 3 小时",
+    last24: "近 24 小时",
+    custom: "自定义",
+    precise: "精确时间窗",
+    pan: "拖动平移时间窗",
+    collapse: "收起",
+    close: "关闭",
+    presetNames: { "obsidian-cyan": "曜石青", "swiss-paper": "瑞士纸白", "emerald-mono": "翡翠绿" },
+    defaultAccount: "默认账号",
+    zoom: "滑轨范围",
+    noCalls: "此时段无调用记录",
+    start: "开始",
+    end: "结束",
+    now: "此刻",
+    apply: "应用时间窗",
+    prevMonth: "上个月",
+    nextMonth: "下个月",
+    hour: "时",
+    minute: "分",
+    second: "秒",
+    cancel: "取消",
+    setTime: "确定时间",
+    dayStart: "当日零点",
+    dayEnd: "当日末秒",
+    invalidTime: "请选择有效时段，跨度上限为 3660 天。",
+    fallback: "此时段仅有日级汇总。",
+    trendLive: "点击柱体查看该时段的调用，点击图例切换显示。",
+    selectDays: "连选",
+    selectHint: "拖动或按住 Shift 点击连选。触屏可依次点选起止日期。",
+    jump: "查看当天全局",
+    clear: "清除选择",
+    tier: "档位",
+    groupService: "按服务档位",
+    supported: "支持档位",
+    tierAll: "全部档位",
+    accelerated: "加速",
+    standard: "标准",
+    fast: "⚡ Fast",
+    ultrafast: "⚡ Ultrafast",
+    flex: "Flex",
+    batch: "Batch",
+    premium: "加速溢价",
+    discount: "档位折扣",
+    base: "基础费用",
+    tierNet: "档位净调整",
+    tabTasks: "按任务",
+    tabCalls: "调用流水",
+    tasksHint: "根会话与子 Agent 归并统计",
+    callsHint: "展开查看 Token 与费用明细",
+    dailyOnly: "当前数据仅含日级汇总。请运行含事件记录的实时看板查看任务与调用流水。",
+    search: "搜索标题、目录、模型或工具",
+    sort: "排序方式",
+    cost_desc: "费用最高",
+    tokens_desc: "Token 最多",
+    ts_desc: "最近时间",
+    mask: "隐私打码",
+    masked: "已打码",
+    maskHint: "在页面中隐藏会话标题和工作目录",
+    privateTitle: "已隐藏会话",
+    untitled: "未命名会话",
+    root: "根会话",
+    agent: "子 Agent",
+    taskTree: "任务树",
+    slice: "时间切片",
+    clearDrill: "清除下钻条件",
+    viewCalls: "查看该任务调用流水 →",
+    loadMore: "加载更多",
+    reasoning: "思考（含在输出中）",
+    input: "总输入",
+    tokenUnit: "Token",
+    taskCount: "个任务",
+    rowCount: "条记录",
+    agentShare: "子 Agent 费用",
+    other: "其他",
+    unknown: "未知模型",
+    cache5: "5 分钟",
+    cache60: "1 小时",
+    priceRatio: "缓存读相对输入价",
+    contextLimit: "上下文不超过 200K",
+    inspect: (n) => `查看所选 ${n} 天`,
+    agentCount: (n) => `${n} 个子 Agent`,
     metricTokens: "Token 量",
     metricCost: "估算费用",
     sharePoster: "分享海报",
@@ -251,8 +491,8 @@ const I18N = {
     noData: "暂无数据",
     noRecordsDay: "当日无调用记录",
     noFilteredData: "当前筛选条件下无数据",
-    trendTitle: (d, metric, g) => `${d}天 ${metric === "cost" ? "估算费用 (USD)" : "Token 消耗"}趋势（${g}）`,
-    groupNames: { tool: "按工具堆叠", machine: "按机器堆叠", family: "按模型家族堆叠", model: "按具体模型堆叠", effort: "按思考强度堆叠" },
+    trendTitle: (d, metric, g) => `${d} · ${metric === "cost" ? "估算费用 (USD)" : "Token 消耗"}趋势（${g}）`,
+    groupNames: { service_tier: "按服务档位", tool: "按工具堆叠", machine: "按机器堆叠", family: "按模型家族堆叠", model: "按具体模型堆叠", effort: "按思考强度堆叠" },
     meanLabel: (v) => `均值 ${v}`,
     distHint: (t, c) => `${t} 总量 · ${c} 估算总费用`,
     distSaveBadge: (c) => `缓存累计节省 ${c}`,
@@ -261,6 +501,7 @@ const I18N = {
     distReasNote: (t, c) => `含思考 ${t} · 约 ${c}`,
     costShare: (p) => `费用 ${p}`,
     rankHeads: {
+      tasks: "按任务", calls: "调用流水",
       model: "模型消耗排行",
       tool: "工具与账号排行",
       machine: "机器维度排行",
@@ -273,7 +514,7 @@ const I18N = {
       tool: (n) => `${n} 个活跃工具（点击展开机器与账号明细）`,
       machine: (n) => `${n} 台机器（点击展开工具与模型明细）`,
       effort: "5 级标准桶归一（兼容 XHigh / Max / High / Medium / Auto / Low，点击展开模型分布）",
-      day: (n) => `最近 ${n} 天汇总`,
+      day: (n) => `所选 ${n} 天汇总`,
       pricing: (n) => `共 ${n} 个模型（支持最长前缀自动匹配）`,
     },
     tierLabels: { 4: "旗舰", 3: "高阶", 2: "均衡", 1: "轻量" },
@@ -305,11 +546,17 @@ const I18N = {
     weekdaysShort: ["一", "", "三", "", "五", "", "日"],
     months: ["1月", "2月", "3月", "4月", "5月", "6月", "7月", "8月", "9月", "10月", "11月", "12月"],
     scopeAll: "全机器 · 全工具 · 全模型",
-    pricingNote: "单价单位：USD / 1M Tokens（依据 Anthropic、OpenAI、Google Gemini、DeepSeek 官方定价文档；不含订阅套餐抵扣或 Batch 5 折）。",
+    pricingNote: "标准单价以美元计，每百万 Token。模型单独定价优先于下列默认倍率，限制档位的模型对未列出档位按 1× 计费。",
   },
 };
 
 const TOOL_COLORS = {
+  "Claude App": "var(--c-claude-t4)",
+  "Claude Code CLI": "var(--c-claude-t3)",
+  "Claude SDK": "var(--c-claude-t1)",
+  "Codex App": "var(--c-gpt-t4)",
+  "Codex CLI": "var(--c-gpt-t3)",
+  "Codex Exec": "var(--c-gpt-t1)",
   "Claude Code": "var(--fam-claude)",
   "Codex": "var(--fam-gpt)",
   "Gemini CLI": "var(--fam-gemini)",
@@ -319,6 +566,12 @@ const TOOL_COLORS = {
 };
 
 const TOOL_ICONS = {
+  "Claude App": "icons/claude.svg",
+  "Claude Code CLI": "icons/claudecode.svg",
+  "Claude SDK": "icons/claude-sdk.svg",
+  "Codex App": "icons/codex.svg",
+  "Codex CLI": "icons/codex-cli.svg",
+  "Codex Exec": "icons/codex-exec.svg",
   "Claude Code": "icons/claudecode.svg",
   "Codex": "icons/codex.svg",
   "Gemini CLI": "icons/gemini.svg",
@@ -377,7 +630,12 @@ const EFFORT_COLORS = {
 
 const state = {
   raw: null,
-  staticMode: false,
+  staticMode: document.documentElement.dataset.static === "true",
+  range: null,
+  quick: null,
+  dailySelection: null,
+  selection: null,
+  brush: false,
   days: 30,
   metric: "tokens",
   groupBy: "tool",
@@ -385,11 +643,10 @@ const state = {
   scheme: "auto",
   preset: CONFIG.defaultPreset || "obsidian-cyan",
   lang: CONFIG.defaultLang || "en",
-  filters: { machine: "all", tool: "all", family: "all", effort: "all" },
+  filters: { machine: "all", tool: "all", family: "all", effort: "all", tier: "all" },
   hiddenSeries: new Set(),
   expandedKeys: new Set(),
   selectedDate: null,
-  selectedHeatmapDate: null,
 };
 
 function t() {
@@ -397,7 +654,7 @@ function t() {
 }
 
 function getModelFamily(modelId) {
-  const fam = state.raw?.pricing?.models?.[modelId]?.family;
+  const fam = modelPrice(modelId)?.family;
   if (fam) return fam;
   const low = String(modelId || "").toLowerCase();
   if (low.includes("claude")) return "Claude";
@@ -407,7 +664,7 @@ function getModelFamily(modelId) {
 }
 
 function getModelTier(modelId) {
-  const explicit = state.raw?.pricing?.models?.[modelId]?.tier;
+  const explicit = modelPrice(modelId)?.tier;
   if (typeof explicit === "number" && explicit >= 1 && explicit <= 4) return explicit;
   const low = String(modelId || "").toLowerCase();
   const fam = getModelFamily(modelId);
@@ -427,7 +684,7 @@ function getModelTier(modelId) {
     if (low.includes("flash-lite") || low.includes("lite")) return 1;
     if (low.includes("flash")) return 2;
   }
-  const inp = state.raw?.pricing?.models?.[modelId]?.input;
+  const inp = modelPrice(modelId)?.input;
   if (typeof inp === "number") {
     if (inp >= 4) return 4;
     if (inp >= 1.5) return 3;
@@ -590,6 +847,7 @@ function fmtUsd(v) {
   if (v >= 1000) return "$" + v.toLocaleString("en-US", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   if (v >= 1) return "$" + v.toFixed(2);
   if (v >= 0.01) return "$" + v.toFixed(3);
+  if (v < 0.0001) return "$" + v.toFixed(6);
   return "$" + v.toFixed(4);
 }
 
@@ -606,6 +864,7 @@ function fmtShortDate(iso) {
 }
 
 function getSeriesColor(groupBy, key) {
+  if (groupBy === "service_tier") return TIER_COLORS[TIERS.indexOf(key)];
   if (groupBy === "tool") return TOOL_COLORS[key] || "var(--accent-primary)";
   if (groupBy === "machine") return getMachineColor(key);
   if (groupBy === "family") return FAMILY_COLORS[key] || "#64748b";
@@ -619,25 +878,184 @@ function getSeriesLabel(groupBy, key) {
     const found = getMachineMeta(key);
     return found ? found.label : key;
   }
-  if (groupBy === "model") return state.raw?.pricing?.models?.[key]?.display || key;
+  if (groupBy === "model") return modelPrice(key)?.display || (key === "unknown" ? t().unknown : key);
+  if (groupBy === "service_tier") return t()[key];
+  if (key === "Other") return t().other;
   if (groupBy === "effort") return t().effortLong[key] || key;
   return key;
 }
 
+const $ = id => document.getElementById(id);
+const TIERS = ["standard", "fast", "ultrafast", "flex", "batch"];
+const TIER_COLORS = ["var(--accent-primary)", "var(--accent-secondary)", "var(--ef-max)", "var(--fam-gpt)", "var(--fam-gemini)"];
+const scrollBehavior = () => matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth";
+const canQuery = () => !state.staticMode && state.raw?.has_event_store === true;
+const queryFilters = () => Object.fromEntries(Object.entries(state.filters).filter(([, value]) => value !== "all"));
+
+function node(tag, className = "", text = "") {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (text !== "") el.textContent = text;
+  return el;
+}
+
+function serviceBadge(key, multiplier) {
+  const badge = node("span", "service-badge", t()[key] + (multiplier != null ? ` ${multiplier}×` : ""));
+  badge.dataset.tier = key;
+  return badge;
+}
+
+function signedUSD(value) {
+  return (value < 0 ? "−" : value > 0 ? "+" : "") + fmtUsd(Math.abs(value));
+}
+
+function modelPrice(id) {
+  const prices = state.raw?.pricing?.models || {};
+  if (Object.hasOwn(prices, id)) return prices[id];
+  const low = String(id || "").toLowerCase();
+  const match = Object.keys(prices).filter(k => low.startsWith(k.toLowerCase())).sort((a, b) => b.length - a.length)[0];
+  return prices[match];
+}
+
 function getActiveDates() {
-  return (state.raw?.dates || []).slice(-state.days);
+  if (state.range) return [...new Set(state.range.buckets.map(b => b.key.slice(0, 10)))];
+  return state.dailySelection || (state.raw?.dates || []).slice(-state.days);
+}
+
+function currentBounds() {
+  if (state.range) return { start: state.range.start_ts, end: state.range.end_ts };
+  const dates = getActiveDates();
+  return dayBounds(dates[0], dates.at(-1));
+}
+
+function timeLabel(compact = false) {
+  const dict = t();
+  if (state.quick) return { "3h": dict.last3, "24h": dict.last24, today: dict.today }[state.quick];
+  const dates = getActiveDates();
+  if (!state.range && !state.dailySelection) return dict.rangePill(Math.min(state.days, dates.length));
+  if (!dates.length) return dict.noData;
+  const { start, end } = currentBounds();
+  const a = localStamp(start), b = localStamp(end);
+  const sameDay = a.slice(0, 10) === b.slice(0, 10);
+  if (a.endsWith("00:00:00") && b.endsWith("23:59:59")) {
+    if (sameDay) return a.slice(0, 10);
+    return compact ? `${a.slice(5, 10)} ~ ${b.slice(5, 10)}` : `${a.slice(0, 10)} ~ ${b.slice(0, 10)}`;
+  }
+  if (compact) return sameDay ? a.slice(11) + " ~ " + b.slice(11) : a.slice(5, 10) + " ~ " + b.slice(5, 10);
+  return a + " ~ " + (sameDay ? b.slice(11) : b);
 }
 
 function getFilteredRecords(datesOverride = null) {
-  const activeDates = new Set(datesOverride || getActiveDates());
-  return (state.raw?.records || []).filter((r) => {
-    if (!activeDates.has(r.date)) return false;
-    if (state.filters.machine !== "all" && r.machine !== state.filters.machine) return false;
-    if (state.filters.tool !== "all" && r.tool !== state.filters.tool) return false;
-    if (state.filters.family !== "all" && r.family !== state.filters.family) return false;
-    if (state.filters.effort !== "all" && (r.effort || "unset") !== state.filters.effort) return false;
-    return true;
+  const precise = state.range && !datesOverride;
+  const dates = new Set(datesOverride || getActiveDates());
+  const { machine, tool, family, effort, tier } = state.filters;
+  const source = precise ? state.range.records : state.raw?.records || [];
+  return source.filter(r => {
+    if (!precise && !dates.has(r.date)) return false;
+    if (machine !== "all" && r.machine !== machine) return false;
+    if (tool !== "all" && r.tool !== tool) return false;
+    if (family !== "all" && r.family !== family) return false;
+    if (effort !== "all" && (r.effort || "unset") !== effort) return false;
+    const service = r.service_tier || "standard";
+    return tier === "all" || (tier === "accelerated" ? ["fast", "ultrafast"].includes(service) : service === tier);
   });
+}
+
+let pending = 0;
+async function readAPI(kind, params, signal, method = "GET") {
+  if (state.staticMode || (!["usage", "refresh"].includes(kind) && !canQuery())) return null;
+  const suffix = params ? "?" + new URLSearchParams(params) : "";
+  pending++;
+  $("load-progress").hidden = false;
+  try {
+    const response = await fetch("./api/" + kind + suffix, { signal, method, cache: "no-store" });
+    if (!response.ok) throw new Error(String(response.status));
+    return await response.json();
+  } finally {
+    if (--pending === 0) $("load-progress").hidden = true;
+  }
+}
+
+let messageTimer;
+function message(key) {
+  const box = $("window-message");
+  clearTimeout(messageTimer);
+  box.dataset.i18n = key;
+  box.textContent = t()[key];
+  box.hidden = false;
+  messageTimer = setTimeout(() => { box.hidden = true; }, 4200);
+}
+
+function resetSeries() {
+  state.hiddenSeries.clear();
+  state.selectedDate = null;
+  state.selection = null;
+  $("chart-tooltip").hidden = true;
+}
+
+let rangeRequest;
+function commitWindow(range, quick, dailySelection = null) {
+  state.range = range;
+  state.quick = quick;
+  state.dailySelection = dailySelection;
+  resetSeries();
+  invalidateLog();
+  history.replaceState(history.state, "", rangeURL(range ? currentBounds() : null, quick));
+  renderAll();
+  timePanel.reset();
+  if ($("poster-dialog").open) redrawPoster();
+}
+
+async function applyWindow(bounds, quick = null) {
+  if (!canQuery()) return;
+  if (!validWindow(bounds)) { message("invalidTime"); return; }
+  rangeRequest?.abort();
+  rangeRequest = new AbortController();
+  const signal = rangeRequest.signal;
+  $("btn-share-poster").disabled = true;
+  try {
+    const result = await readAPI("range", bounds, signal);
+    if (!signal.aborted) commitWindow(result, quick);
+  } catch (error) {
+    if (!signal.aborted) message("failed");
+  } finally {
+    if (!signal.aborted) $("btn-share-poster").disabled = false;
+  }
+}
+
+function dailyWindow(days, dates = null) {
+  rangeRequest?.abort();
+  $("btn-share-poster").disabled = false;
+  state.days = days;
+  commitWindow(null, null, dates);
+}
+
+function renderWindow() {
+  for (const button of document.querySelectorAll("[data-quick-range]")) {
+    button.hidden = !canQuery();
+    button.setAttribute("aria-pressed", String(button.dataset.quickRange === state.quick));
+  }
+  for (const b of document.querySelectorAll("[data-days]")) {
+    b.setAttribute("aria-pressed", String(!state.range && !state.dailySelection && Number(b.dataset.days) === state.days));
+  }
+  $("btn-time-range").hidden = !canQuery();
+  $("btn-time-range").classList.toggle("selected", !!state.range && !state.quick);
+  $("trend-sub").textContent = state.range?.source === "daily_fallback" ? t().fallback : canQuery() ? t().trendLive : t().trendSub;
+  $("btn-heatmap-brush").title = t().selectHint;
+  timePanel.render();
+}
+
+function chartKeys(dates) {
+  return state.range ? state.range.buckets.map(b => b.key) : dates;
+}
+
+function sparkValues(records, dates, valueOf) {
+  const values = new Map();
+  for (const row of records) {
+    const key = row.bucket || row.date;
+    values.set(key, (values.get(key) || 0) + valueOf(row));
+  }
+  return chartKeys(dates).map(key => values.get(key) || 0);
 }
 
 function metricValue(r) { return state.metric === "cost" ? r.cost_total : r.total_tokens; }
@@ -660,7 +1078,7 @@ function applyScheme(scheme) {
   if (btn) {
     const cur = resolveCurrentTheme();
     btn.setAttribute("aria-pressed", String(cur === "dark"));
-    btn.title = cur === "dark" ? "Switch to Light Mode" : "Switch to Dark Mode";
+    btn.title = cur === "dark" ? t().lightMode : t().darkMode;
   }
 }
 
@@ -669,7 +1087,7 @@ function applyPreset(preset) {
   document.documentElement.dataset.brandTheme = state.preset;
   try { localStorage.setItem("tokenglass-preset", state.preset); } catch (e) {}
   const btn = document.getElementById("btn-preset-cycle");
-  if (btn) btn.title = `Theme: ${PRESET_NAMES[state.preset]} (click to cycle)`;
+  if (btn) btn.title = t().cycleTheme + " · " + t().presetNames[state.preset];
   posterOpts.preset = state.preset;
   syncPosterButtons();
 }
@@ -681,6 +1099,14 @@ function applyLanguage(lang) {
 
   const dict = t();
   const titleStr = typeof CONFIG.title === "object" ? (CONFIG.title[state.lang] || CONFIG.title.en) : CONFIG.title;
+  $("chart-tooltip").hidden = true;
+  $("btn-lang-toggle").title = dict.language;
+  for (const btn of document.querySelectorAll("[data-poster-preset]")) {
+    btn.textContent = dict.presetNames[btn.dataset.posterPreset];
+  }
+  $("btn-preset-cycle").title = dict.cycleTheme + " · " + t().presetNames[state.preset];
+  $("btn-theme-toggle").title = resolveCurrentTheme() === "dark" ? dict.lightMode : dict.darkMode;
+  for (const el of document.querySelectorAll("[data-aria]")) el.setAttribute("aria-label", dict[el.dataset.aria]);
   document.title = `${CONFIG.brandName} · ${titleStr}`;
   document.getElementById("brand-eyebrow-text").textContent = CONFIG.eyebrow;
   document.getElementById("brand-title").textContent = titleStr;
@@ -702,6 +1128,7 @@ function applyLanguage(lang) {
 function initModernWebFeatures() {
   const params = new URLSearchParams(window.location.search);
   try {
+    logs.masked = localStorage.getItem("tokenglass-masked") === "true";
     const urlTheme = params.get("theme");
     const savedScheme = localStorage.getItem("tokenglass-scheme");
     if (urlTheme === "light" || urlTheme === "dark") applyScheme(urlTheme);
@@ -745,6 +1172,10 @@ function initModernWebFeatures() {
   const tablist = document.getElementById("rank-tablist");
   if (tablist) {
     const tabs = Array.from(tablist.querySelectorAll('[role="tab"]'));
+    for (const tab of tabs) {
+      tab.tabIndex = tab.dataset.view === state.rankView ? 0 : -1;
+      tab.setAttribute("aria-controls", "panel-" + tab.dataset.view);
+    }
     tablist.addEventListener("keydown", (e) => {
       if (!["ArrowRight", "ArrowLeft", "Home", "End"].includes(e.key)) return;
       const idx = tabs.indexOf(document.activeElement);
@@ -765,12 +1196,20 @@ function initModernWebFeatures() {
 }
 
 function selectRankTab(view) {
+  if (state.rankView !== view && ["tasks", "calls"].includes(state.rankView)) {
+    invalidateLog(false);
+    $("panel-" + state.rankView).replaceChildren();
+  }
   state.rankView = view;
   const tablist = document.getElementById("rank-tablist");
   for (const tab of tablist.querySelectorAll('[role="tab"]')) {
     const active = tab.dataset.view === view;
     tab.setAttribute("aria-selected", String(active));
     tab.toggleAttribute("focusgroupstart", active);
+    tab.tabIndex = active ? 0 : -1;
+    if (active && tablist.scrollWidth > tablist.clientWidth) {
+      tablist.scrollLeft = tab.offsetLeft - tablist.offsetLeft - (tablist.clientWidth - tab.offsetWidth) / 2;
+    }
     const panel = document.getElementById(`panel-${tab.dataset.view}`);
     if (panel) {
       panel.hidden = !active;
@@ -798,11 +1237,12 @@ function buildPillRow(containerId, items, filterKey) {
       btn.appendChild(dot);
     }
     btn.appendChild(document.createTextNode(item.label));
+    btn.dataset.value = item.id;
     btn.addEventListener("click", () => {
       state.filters[filterKey] = item.id;
-      state.hiddenSeries.clear();
-      state.selectedDate = null;
-      state.selectedHeatmapDate = null;
+      resetSeries();
+      invalidateLog();
+      timePanel.loadBins();
       renderAll();
     });
     container.appendChild(btn);
@@ -825,7 +1265,7 @@ function renderHeaderMeta(dates) {
       const seenMs = Date.parse(m.last_seen_at);
       const minsAgo = Number.isFinite(seenMs) ? Math.max(0, Math.round((Date.now() - seenMs) / 60000)) : 0;
       if (minsAgo > 45) dot.classList.add("stale");
-      chip.title = `Last sync: ${m.last_seen_at.replace("T", " ").slice(0, 16)}`;
+      chip.title = `${t().lastSync} · ${m.last_seen_at.replace("T", " ").slice(0, 16)}`;
     }
     chip.appendChild(dot);
     metaBar.appendChild(chip);
@@ -836,7 +1276,7 @@ function renderHeaderMeta(dates) {
   timeInfo.className = "meta-text";
   timeInfo.textContent = dates.length ? t().updatedAt(dates[0], dates[dates.length - 1], genAt) : "";
   metaBar.appendChild(timeInfo);
-  document.getElementById("meta-range-pill").textContent = t().rangePill(state.days);
+  $("meta-range-pill").textContent = timeLabel();
 }
 
 function renderFilterBars() {
@@ -857,13 +1297,13 @@ function renderFilterBars() {
   const tools = [{ id: "all", label: dict.all }].concat(
     [...toolCounts.entries()]
       .sort((a, b) => b[1] - a[1])
-      .map(([tool]) => ({ id: tool, label: tool, icon: TOOL_ICONS[tool] || null, color: TOOL_COLORS[tool] || "var(--accent-primary)" }))
+      .map(([tool]) => ({ id: tool, label: getSeriesLabel("tool", tool), icon: TOOL_ICONS[tool] || null, color: TOOL_COLORS[tool] || "var(--accent-primary)" }))
   );
 
   const famSet = new Set(recs.map((r) => r.family));
   const famOrder = ["Claude", "GPT", "Gemini", "Other"].filter((f) => famSet.has(f));
   const families = [{ id: "all", label: dict.all }].concat(
-    famOrder.map((f) => ({ id: f, label: f, icon: FAMILY_ICONS[f], color: FAMILY_COLORS[f] }))
+    famOrder.map((f) => ({ id: f, label: getSeriesLabel("family", f), icon: FAMILY_ICONS[f], color: FAMILY_COLORS[f] }))
   );
 
   const presentEfforts = new Set(recs.map((r) => r.effort || "unset"));
@@ -880,12 +1320,10 @@ function renderFilterBars() {
   buildPillRow("filter-families", families, "family");
   buildPillRow("filter-efforts", efforts, "effort");
 
-  const hasActiveFilter =
-    state.filters.machine !== "all" ||
-    state.filters.tool !== "all" ||
-    state.filters.family !== "all" ||
-    state.filters.effort !== "all";
-  document.getElementById("btn-reset-filters").hidden = !hasActiveFilter;
+  buildPillRow("filter-tiers", ["all", "accelerated", ...TIERS].map(id => ({
+    id, label: dict[id], color: getSeriesColor("service_tier", id),
+  })), "tier");
+  $("btn-reset-filters").hidden = !Object.keys(queryFilters()).length;
 
   if (["Claude", "GPT", "Gemini"].includes(state.filters.family)) {
     document.documentElement.dataset.hmTheme = state.filters.family;
@@ -900,7 +1338,7 @@ function summarize(records) {
     calls: 0, sessions: 0, uncached: 0, cacheWrite: 0, cacheRead: 0,
     totalInput: 0, output: 0, reasoning: 0, totalTokens: 0,
     costUncached: 0, costCacheWrite: 0, costCacheRead: 0, costOutput: 0,
-    costReasoning: 0, costTotal: 0, costSaved: 0,
+    costReasoning: 0, costTotal: 0, costSaved: 0, premium: 0,
   };
   for (const r of records) {
     res.calls += r.calls;
@@ -918,6 +1356,7 @@ function summarize(records) {
     res.costOutput += r.cost_output;
     res.costReasoning += r.cost_reasoning || 0;
     res.costTotal += r.cost_total;
+    res.premium += Math.max(0, r.cost_tier_extra || 0);
     res.costSaved += r.cost_saved;
   }
   res.sessions = sids.size;
@@ -928,10 +1367,10 @@ function summarize(records) {
 function renderKPIs(records, dates) {
   const dict = t();
   const sum = summarize(records);
-  const dailyMap = new Map(dates.map((d) => [d, 0]));
+  $("kpi-tier-extra").hidden = !sum.premium;
+  $("kpi-tier-extra").textContent = "⚡ " + dict.premium + " " + signedUSD(sum.premium);
   const modelTotals = new Map();
   for (const r of records) {
-    dailyMap.set(r.date, (dailyMap.get(r.date) || 0) + metricValue(r));
     modelTotals.set(r.model, (modelTotals.get(r.model) || 0) + metricValue(r));
   }
 
@@ -942,7 +1381,7 @@ function renderKPIs(records, dates) {
 
   const svg = document.getElementById("kpi-sparkline");
   svg.replaceChildren();
-  const vals = dates.map((d) => dailyMap.get(d) || 0);
+  const vals = sparkValues(records, dates, metricValue);
   const maxV = Math.max(...vals, 1e-6);
   if (vals.length > 1) {
     const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
@@ -1002,7 +1441,7 @@ function renderKPIs(records, dates) {
     if (ico) topChip.appendChild(makeIcon(ico, "", "ico ico-sm"));
     topChip.appendChild(document.createTextNode(getSeriesLabel("model", topId)));
   } else {
-    topChip.textContent = "—";
+    topChip.textContent = "…";
   }
 }
 
@@ -1048,7 +1487,7 @@ function buildHeatmapDayContent(container, date, weekdayIdx, dayInfo) {
     const name = document.createElement("span");
     name.className = "tt-name";
     if (TOOL_ICONS[toolName]) name.appendChild(makeIcon(TOOL_ICONS[toolName], "", "ico ico-sm"));
-    name.appendChild(document.createTextNode(toolName));
+    name.appendChild(document.createTextNode(getSeriesLabel("tool", toolName)));
     const vSpan = document.createElement("span");
     vSpan.textContent = fmtMetric(val);
     row.append(name, vSpan);
@@ -1056,10 +1495,81 @@ function buildHeatmapDayContent(container, date, weekdayIdx, dayInfo) {
   }
 }
 
+function bindHeatmapSelection(grid, dates, dayMap) {
+  const box = $("heatmap-day-detail");
+  const toggle = $("btn-heatmap-brush");
+  const cells = [...grid.querySelectorAll("[data-date]")];
+  let gesture;
+  function paint() {
+    const sel = state.selection;
+    const first = sel && Math.min(sel.anchor, sel.end);
+    const last = sel && Math.max(sel.anchor, sel.end);
+    grid.classList.toggle("brushing", state.brush);
+    toggle.setAttribute("aria-pressed", String(state.brush));
+    for (const [i, cell] of cells.entries()) {
+      const selected = !!sel && i >= first && i <= last;
+      cell.dataset.selected = String(selected);
+      cell.setAttribute("aria-pressed", String(selected));
+    }
+    box.hidden = !sel;
+    if (!sel) return;
+    const range = dates.slice(first, last + 1);
+    const sum = { tokens: 0, cost: 0, calls: 0 };
+    for (const date of range) {
+      const day = dayMap.get(date);
+      if (day) { sum.tokens += day.tokens; sum.cost += day.cost; sum.calls += day.calls; }
+    }
+    const single = first === last;
+    const jump = node("button", "pill-btn primary-action", single ? t().jump : t().inspect(range.length));
+    jump.onclick = async () => {
+      state.brush = false;
+      if (canQuery()) await applyWindow(dayBounds(range[0], range.at(-1)));
+      else dailyWindow(state.days, range);
+      window.scrollTo({ top: 0, behavior: scrollBehavior() });
+    };
+    const clear = node("button", "pill-btn", "×");
+    clear.setAttribute("aria-label", t().clear);
+    clear.title = t().clear;
+    clear.onclick = () => { state.selection = null; paint(); };
+    box.replaceChildren(node("strong", "", single ? range[0] : range[0] + " ~ " + range.at(-1)),
+      node("span", "", `${tokenCount(sum.tokens)} · ${fmtUsd(sum.cost)} · ${t().callsFmt(sum.calls)}`), jump, clear);
+  }
+  toggle.onclick = () => { state.brush = !state.brush; state.selection = null; paint(); };
+  function choose(index, extend) {
+    if (extend && state.selection) state.selection.end = index;
+    else state.selection = { anchor: index, end: index };
+    $("chart-tooltip").hidden = true;
+    paint();
+  }
+  grid.onpointerdown = e => {
+    const i = cells.indexOf(e.target);
+    if (i < 0 || e.button || !e.isPrimary || (e.pointerType === "touch" && !state.brush)) return;
+    gesture = e.pointerId;
+    grid.setPointerCapture(e.pointerId);
+    choose(i, e.shiftKey || state.brush);
+  };
+  grid.onpointermove = e => {
+    if (gesture !== e.pointerId) return;
+    const index = cells.indexOf(document.elementFromPoint(e.clientX, e.clientY));
+    if (index >= 0 && index !== state.selection.end) choose(index, true);
+  };
+  grid.onlostpointercapture = () => { gesture = null; };
+  grid.onclick = e => {
+    const i = cells.indexOf(e.target);
+    if (i < 0) return;
+    // Captured drags end on the grid. Taps and keyboard activation land on a cell.
+    if (!e.detail || !e.pointerType || (e.pointerType === "touch" && !state.brush)) {
+      choose(i, e.shiftKey || state.brush);
+    }
+  };
+  paint();
+}
+
 function renderHeatmap() {
   const dict = t();
   const allDates = state.raw?.dates || [];
   if (!allDates.length) return;
+  if (state.selection?.end >= allDates.length || state.selection?.anchor >= allDates.length) state.selection = null;
   const records = getFilteredRecords(allDates);
 
   const dayMap = new Map();
@@ -1082,7 +1592,7 @@ function renderHeatmap() {
   }
 
   const activeDates = getActiveDates();
-  const winSum = summarize(getFilteredRecords(activeDates));
+  const winSum = summarize(getFilteredRecords());
   const winSpan = activeDates.length ? `${activeDates[0].slice(5)} ~ ${activeDates[activeDates.length - 1].slice(5)}` : "";
 
   nonZeroVals.sort((a, b) => a - b);
@@ -1096,10 +1606,10 @@ function renderHeatmap() {
   statsEl.replaceChildren();
   const activePct = allDates.length ? ((activeDays / allDates.length) * 100).toFixed(1) : "0.0";
   const statCards = [
-    { label: dict.hmStatWindow, val: dict.rangePill(state.days), sub: winSpan },
+    { label: dict.hmStatWindow, val: timeLabel(true), sub: winSpan },
     { label: dict.hmStatActive(allDates.length), val: `${activeDays} / ${allDates.length}`, sub: dict.hmStatActiveRate(activePct) },
     { label: dict.hmStatReqs, val: dict.callsFmt(winSum.calls), sub: dict.hmStatSessions(winSum.sessions) },
-    { label: dict.hmStatPeak, val: peakDate ? fmtMetric(peakVal) : "—", sub: peakDate || dict.noData },
+    { label: dict.hmStatPeak, val: peakDate ? fmtMetric(peakVal) : "…", sub: peakDate || dict.noData },
   ];
   for (const item of statCards) {
     const box = document.createElement("div");
@@ -1116,6 +1626,8 @@ function renderHeatmap() {
   const weekCount = Math.ceil((firstDow + allDates.length) / 7);
 
   const wrap = document.getElementById("heatmap-grid-wrap");
+  const scrollBox = $("heatmap-scroll");
+  const scrollLeft = wrap.childElementCount ? scrollBox.scrollLeft : null;
   wrap.replaceChildren();
 
   const monthsRow = document.createElement("div");
@@ -1145,7 +1657,6 @@ function renderHeatmap() {
   const cellsEl = document.createElement("div");
   cellsEl.className = "hm-cells";
   const tooltip = document.getElementById("chart-tooltip");
-  const mobileBox = document.getElementById("heatmap-day-detail");
   const isTouch = window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 720;
 
   for (let pad = 0; pad < firstDow; pad++) {
@@ -1163,32 +1674,19 @@ function renderHeatmap() {
     btn.className = "hm-cell";
     btn.dataset.date = date;
     btn.dataset.level = String(getLevel(info?.metric || 0));
-    btn.dataset.selected = String(state.selectedHeatmapDate === date);
     btn.setAttribute("aria-label", `${date} ${dict.weekdays[dow]} ${fmtMetric(info?.metric || 0)}`);
 
     btn.addEventListener("mouseenter", () => { if (!isTouch) { buildHeatmapDayContent(tooltip, date, dow, info); tooltip.hidden = false; positionTooltip(tooltip, btn); } });
     btn.addEventListener("focus", () => { if (!isTouch) { buildHeatmapDayContent(tooltip, date, dow, info); tooltip.hidden = false; positionTooltip(tooltip, btn); } });
     btn.addEventListener("mouseleave", () => { tooltip.hidden = true; });
     btn.addEventListener("blur", () => { tooltip.hidden = true; });
-    btn.addEventListener("click", () => {
-      if (state.selectedHeatmapDate === date) { state.selectedHeatmapDate = null; mobileBox.hidden = true; }
-      else { state.selectedHeatmapDate = date; buildHeatmapDayContent(mobileBox, date, dow, info); mobileBox.hidden = false; }
-      for (const c of cellsEl.querySelectorAll(".hm-cell[data-date]")) c.dataset.selected = String(c.dataset.date === state.selectedHeatmapDate);
-    });
     cellsEl.appendChild(btn);
   });
 
   wrap.append(monthsRow, wdCol, cellsEl);
-  const scrollBox = document.getElementById("heatmap-scroll");
-  requestAnimationFrame(() => { scrollBox.scrollLeft = scrollBox.scrollWidth; });
+  requestAnimationFrame(() => { scrollBox.scrollLeft = scrollLeft ?? scrollBox.scrollWidth; });
 
-  if (state.selectedHeatmapDate && allDates.includes(state.selectedHeatmapDate)) {
-    const idx = allDates.indexOf(state.selectedHeatmapDate);
-    buildHeatmapDayContent(mobileBox, state.selectedHeatmapDate, (firstDow + idx) % 7, dayMap.get(state.selectedHeatmapDate));
-    mobileBox.hidden = false;
-  } else {
-    mobileBox.hidden = true;
-  }
+  bindHeatmapSelection(cellsEl, allDates, dayMap);
 }
 
 function buildDayBreakdownContent(container, date, dm, tot, visibleSeries) {
@@ -1208,7 +1706,7 @@ function buildDayBreakdownContent(container, date, dm, tot, visibleSeries) {
   if (!items.length) {
     const empty = document.createElement("div");
     empty.className = "muted";
-    empty.textContent = t().noRecordsDay;
+    empty.textContent = t().noCalls;
     container.appendChild(empty);
     return;
   }
@@ -1233,17 +1731,34 @@ function buildDayBreakdownContent(container, date, dm, tot, visibleSeries) {
   }
 }
 
+function updateChartClock() {
+  const range = state.range;
+  if (!range || range.bucket_unit === "day") return;
+  const now = nowSec();
+  const buckets = range.buckets;
+  const index = buckets.findIndex(b => b.start_ts <= now && now <= b.end_ts);
+  let fraction = null;
+  if (index >= 0 && range.start_ts <= now && (state.quick || now <= range.end_ts)) {
+    const b = buckets[index];
+    fraction = (index + (now - b.start_ts) / (b.end_ts + 1 - b.start_ts)) / buckets.length;
+  }
+  markNow($("chart-bars"), fraction, t().now);
+}
+
 function renderTrendChart(records, dates) {
   const dict = t();
-  document.getElementById("trend-title").textContent = dict.trendTitle(state.days, state.metric, dict.groupNames[state.groupBy]);
+  const keys = chartKeys(dates);
+  const buckets = state.range?.buckets;
+  const live = canQuery() && state.range?.source !== "daily_fallback";
+  document.getElementById("trend-title").textContent = dict.trendTitle(timeLabel(), state.metric, dict.groupNames[state.groupBy]);
 
   const seriesTotals = new Map();
-  const byDaySeries = new Map(dates.map((d) => [d, new Map()]));
+  const byDaySeries = new Map(keys.map((d) => [d, new Map()]));
   for (const r of records) {
-    const key = state.groupBy === "effort" ? (r.effort || "unset") : (r[state.groupBy] || "unknown");
+    const key = r[state.groupBy] || ({ effort: "unset", service_tier: "standard" }[state.groupBy] || "unknown");
     const val = metricValue(r);
     seriesTotals.set(key, (seriesTotals.get(key) || 0) + val);
-    const dm = byDaySeries.get(r.date);
+    const dm = byDaySeries.get(r.bucket || r.date);
     if (dm) dm.set(key, (dm.get(key) || 0) + val);
   }
 
@@ -1275,15 +1790,16 @@ function renderTrendChart(records, dates) {
     legendBar.appendChild(btn);
   });
 
+  for (const key of state.hiddenSeries) if (!seriesTotals.has(key)) state.hiddenSeries.delete(key);
   const visibleSeries = allSeries.filter((k) => !state.hiddenSeries.has(k));
-  const dayTotals = dates.map((d) => {
+  const dayTotals = keys.map((d) => {
     const dm = byDaySeries.get(d);
     let tot = 0;
     for (const s of visibleSeries) tot += dm.get(s) || 0;
     return tot;
   });
   const maxDay = Math.max(...dayTotals, 1e-6);
-  const meanDay = dayTotals.reduce((a, b) => a + b, 0) / Math.max(dates.length, 1);
+  const meanDay = dayTotals.reduce((a, b) => a + b, 0) / Math.max(keys.length, 1);
 
   const yAxis = document.getElementById("chart-yaxis");
   yAxis.replaceChildren();
@@ -1308,7 +1824,7 @@ function renderTrendChart(records, dates) {
   const mobileDetail = document.getElementById("mobile-day-detail");
   const isTouch = window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 720;
 
-  dates.forEach((d, i) => {
+  keys.forEach((d, i) => {
     const dm = byDaySeries.get(d);
     const tot = dayTotals[i];
     const col = document.createElement("div");
@@ -1316,6 +1832,10 @@ function renderTrendChart(records, dates) {
     col.dataset.date = d;
     col.dataset.selected = String(state.selectedDate === d);
     col.tabIndex = 0;
+    col.setAttribute("role", "button");
+    col.onkeydown = e => {
+      if (e.key === "Enter" || e.key === " ") { e.preventDefault(); col.click(); }
+    };
     col.setAttribute("aria-label", `${d} ${fmtMetric(tot)}`);
 
     const stack = document.createElement("div");
@@ -1336,6 +1856,14 @@ function renderTrendChart(records, dates) {
     col.addEventListener("mouseleave", () => { tooltip.hidden = true; });
     col.addEventListener("blur", () => { tooltip.hidden = true; });
     col.addEventListener("click", () => {
+      if (live) {
+        tooltip.hidden = true;
+        const active = currentBounds();
+        const bucket = buckets?.[i];
+        const bounds = bucket ? { start: Math.max(active.start, bucket.start_ts), end: Math.min(active.end, bucket.end_ts) } : dayBounds(d);
+        drillToCalls({ ...bounds, label: localStamp(bounds.start) + " ~ " + localStamp(bounds.end).slice(11) });
+        return;
+      }
       if (state.selectedDate === d) { state.selectedDate = null; mobileDetail.hidden = true; }
       else { state.selectedDate = d; buildDayBreakdownContent(mobileDetail, d, dm, tot, visibleSeries); mobileDetail.hidden = false; }
       for (const c of barsArea.children) c.dataset.selected = String(c.dataset.date === state.selectedDate);
@@ -1343,8 +1871,9 @@ function renderTrendChart(records, dates) {
     barsArea.appendChild(col);
   });
 
+  updateChartClock();
   if (state.selectedDate && byDaySeries.has(state.selectedDate)) {
-    const idx = dates.indexOf(state.selectedDate);
+    const idx = keys.indexOf(state.selectedDate);
     buildDayBreakdownContent(mobileDetail, state.selectedDate, byDaySeries.get(state.selectedDate), dayTotals[idx] || 0, visibleSeries);
     mobileDetail.hidden = false;
   } else {
@@ -1353,12 +1882,12 @@ function renderTrendChart(records, dates) {
 
   const xAxis = document.getElementById("chart-xaxis");
   xAxis.replaceChildren();
-  const targetTicks = window.innerWidth < 520 ? 5 : 7;
-  const step = Math.max(1, Math.floor((dates.length - 1) / Math.max(1, targetTicks - 1)));
-  dates.forEach((d, idx) => {
-    if (idx === 0 || idx === dates.length - 1 || (idx % step === 0 && dates.length - 1 - idx >= Math.ceil(step * 0.6))) {
+  const targetTicks = window.innerWidth < 520 ? (buckets ? 3 : 5) : 7;
+  const step = Math.max(1, Math.ceil((keys.length - 1) / Math.max(1, targetTicks - 1)));
+  keys.forEach((d, idx) => {
+    if (idx === 0 || idx === keys.length - 1 || (idx % step === 0 && keys.length - 1 - idx >= Math.ceil(step * 0.6))) {
       const sp = document.createElement("span");
-      sp.textContent = fmtShortDate(d);
+      sp.textContent = buckets?.[idx].label || fmtShortDate(d);
       xAxis.appendChild(sp);
     }
   });
@@ -1446,7 +1975,7 @@ function aggregateRank(records, keyFn, subObjFn) {
       map.set(k, {
         key: k, tokens: 0, cost: 0, cacheRead: 0, totalInput: 0, output: 0,
         reasoning: 0, costReasoning: 0, calls: 0, priced: true,
-        subs: new Map(), efforts: new Map(), rawEfforts: new Set(),
+        subs: new Map(), efforts: new Map(), rawEfforts: new Set(), services: new Map(),
       });
     }
     const item = map.get(k);
@@ -1454,6 +1983,12 @@ function aggregateRank(records, keyFn, subObjFn) {
     item.totalInput += r.total_input; item.output += r.output; item.reasoning += r.reasoning || 0;
     item.costReasoning += r.cost_reasoning || 0; item.calls += r.calls;
     if (r.priced === false) item.priced = false;
+    const tier = r.service_tier || "standard";
+    const service = item.services.get(tier) || { calls: 0, tokens: 0, cost: 0 };
+    service.calls += r.calls;
+    service.tokens += r.total_tokens;
+    service.cost += r.cost_total;
+    item.services.set(tier, service);
 
     const ef = r.effort || "unset";
     if (r.effort_raw) item.rawEfforts.add(r.effort_raw);
@@ -1483,7 +2018,7 @@ function renderRankList(containerId, items, colorFn, iconFn, labelFn, badgeFn) {
   }
 
   const grandMetric = items.reduce((a, b) => a + (state.metric === "cost" ? b.cost : b.tokens), 0) || 1;
-  const topMetric = (state.metric === "cost" ? items[0].cost : items[0].tokens) || 1;
+  const topMetric = Math.max(...items.map(item => state.metric === "cost" ? item.cost : item.tokens)) || 1;
 
   items.forEach((item, idx) => {
     const mVal = state.metric === "cost" ? item.cost : item.tokens;
@@ -1516,6 +2051,9 @@ function renderRankList(containerId, items, colorFn, iconFn, labelFn, badgeFn) {
     left.appendChild(name);
     if (containerId === "rank-list-model") left.appendChild(makeTierBadge(item.key));
 
+    for (const tier of TIERS) {
+      if (tier !== "standard" && item.services.has(tier)) left.append(serviceBadge(tier));
+    }
     const cacheBadge = document.createElement("span"); cacheBadge.className = "rank-badge";
     cacheBadge.textContent = dict.cachePct(Math.round(cacheRate * 100));
     left.appendChild(cacheBadge);
@@ -1598,6 +2136,16 @@ function renderRankList(containerId, items, colorFn, iconFn, labelFn, badgeFn) {
       detailInner.appendChild(efSec);
     }
 
+    const tiers = node("div", "rank-detail-section");
+    tiers.append(node("strong", "rank-detail-title", dict.groupService));
+    for (const tier of TIERS) {
+      const totals = item.services.get(tier);
+      if (!totals) continue;
+      const row = node("div", "rank-subrow");
+      row.append(serviceBadge(tier), `${dict.callsFmt(totals.calls)} · ${tokenCount(totals.tokens)} · ${fmtUsd(totals.cost)}`);
+      tiers.append(row);
+    }
+    detailInner.append(tiers);
     const subSec = document.createElement("div"); subSec.className = "rank-detail-section";
     if (containerId === "rank-list-model") {
       const subTitle = document.createElement("div"); subTitle.className = "rank-detail-title"; subTitle.textContent = dict.hostToolDist;
@@ -1635,6 +2183,14 @@ function renderDayTable(records, dates) {
   const dict = t();
   const tbody = document.getElementById("day-table-body");
   tbody.replaceChildren();
+  if (!records.length) {
+    const row = node("tr");
+    const empty = node("td", "empty-state", dict.noFilteredData);
+    empty.colSpan = 9;
+    row.append(empty);
+    tbody.append(row);
+    return;
+  }
   const byDay = new Map();
   for (const r of records) {
     if (!byDay.has(r.date)) byDay.set(r.date, { calls: 0, total: 0, cr: 0, uncached: 0, cw: 0, out: 0, tin: 0, cost: 0 });
@@ -1673,19 +2229,21 @@ function renderPricingTable() {
   const banner = document.getElementById("unpriced-banner");
   if (unpricedSet.size > 0) {
     banner.hidden = false;
-    banner.textContent = dict.unpricedNotice([...unpricedSet].sort());
+    banner.textContent = dict.unpricedNotice([...unpricedSet].sort().map(id => getSeriesLabel("model", id)));
   } else {
     banner.hidden = true;
   }
 
   const models = state.raw?.pricing?.models || {};
+  const defaults = state.raw?.pricing?.service_tiers || { standard: 1 };
+  $("price-defaults").replaceChildren(...TIERS.filter(k => defaults[k]).map(k => serviceBadge(k, defaults[k])));
   for (const [id, p] of Object.entries(models)) {
     const tr = document.createElement("tr");
     const th = document.createElement("th"); th.scope = "row";
     const mWrap = document.createElement("span"); mWrap.className = "cell-with-icon";
     const mIco = getModelIcon(id);
     if (mIco) mWrap.appendChild(makeIcon(mIco, "", "ico"));
-    mWrap.appendChild(document.createTextNode(`${p.display} (${id})`));
+    mWrap.appendChild(document.createTextNode(getSeriesLabel("model", id)));
     mWrap.appendChild(makeTierBadge(id));
     th.appendChild(mWrap);
     tr.appendChild(th);
@@ -1698,7 +2256,7 @@ function renderPricingTable() {
     tr.appendChild(provTd);
 
     const cwText = p.cache_write_5m !== p.cache_write_1h
-      ? `$${p.cache_write_5m} (5m) / $${p.cache_write_1h} (1h)`
+      ? `$${p.cache_write_5m} (${dict.cache5}) / $${p.cache_write_1h} (${dict.cache60})`
       : (p.cache_write_5m === p.input ? dict.sameAsInput : `$${p.cache_write_5m}`);
 
     for (const [label, text] of [
@@ -1711,9 +2269,21 @@ function renderPricingTable() {
       tr.appendChild(td);
     }
 
+    const tiers = { ...(p.strict_tiers ? {} : defaults), ...p.tier_multipliers, standard: 1 };
+    const serviceTd = node("td");
+    serviceTd.dataset.label = dict.supported;
+    const tierList = node("div", "service-list");
+    for (const tier of TIERS) if (tiers[tier]) tierList.append(serviceBadge(tier, tiers[tier]));
+    serviceTd.append(tierList);
+    tr.append(serviceTd);
     const noteTd = document.createElement("td"); noteTd.dataset.label = dict.colNotes;
-    noteTd.appendChild(document.createTextNode((p.note || "") + " "));
-    if (p.source_url) {
+    const note = state.lang === "zh" ? p.note_zh : p.note;
+    if (note) noteTd.append(note + " ");
+    else {
+      if (p.note?.includes("≤200K")) noteTd.append(dict.contextLimit + " · ");
+      if (p.input > 0) noteTd.append(dict.priceRatio + " " + fmtPct(p.cache_read / p.input) + " ");
+    }
+    if (/^https?:\/\//i.test(p.source_url)) {
       const a = document.createElement("a"); a.className = "table-link"; a.href = p.source_url;
       a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = dict.officialSrc;
       noteTd.appendChild(a);
@@ -1723,7 +2293,246 @@ function renderPricingTable() {
   }
 }
 
+/* Tasks and calls share the same global filters and privacy switch. */
+const logs = {
+  tasks: { sort: "cost_desc", q: "" },
+  calls: { sort: "ts_desc", q: "" },
+  masked: false, drill: null, key: "", request: null, page: null,
+};
+
+function invalidateLog(clearDrill = true) {
+  logs.request?.abort();
+  clearTimeout(logs.tasks.timer);
+  clearTimeout(logs.calls.timer);
+  logs.key = "";
+  logs.page = null;
+  if (clearDrill) logs.drill = null;
+}
+
+function drillToCalls(drill) {
+  logs.drill = drill;
+  logs.calls.q = "";
+  logs.calls.sort = "ts_desc";
+  invalidateLog(false);
+  selectRankTab("calls");
+  $("tab-calls").focus({ preventScroll: true });
+  document.querySelector(".rank-card").scrollIntoView({ behavior: scrollBehavior(), block: "start" });
+}
+
+function eventTitle(value) {
+  return logs.masked ? t().privateTitle : value || t().untitled;
+}
+
+function eventCard(item, task, index) {
+  const dict = t();
+  const card = node("details", "event-card");
+  const summary = node("summary");
+  const body = node("div", "event-main");
+  const meta = node("div", "event-meta");
+  const title = node("strong", "event-title", eventTitle(task ? item.title : item.session_title));
+  const cwd = task ? item.cwd : item.session_cwd;
+  if (TOOL_ICONS[item.tool]) meta.append(makeIcon(TOOL_ICONS[item.tool], "", "ico ico-sm"));
+  meta.append(item.tool, makeIcon(getMachineIcon(item.machine), "", "ico ico-sm"), item.machine_label || item.machine);
+  meta.append(node("time", "", task ? localStamp(item.last_ts) : item.time_str));
+  if (cwd && !logs.masked) {
+    const parts = cwd.split(/[\\/]/).filter(Boolean);
+    meta.append(node("span", "event-cwd", (parts.length > 2 ? "…/" : "") + parts.slice(-2).join("/")));
+  }
+  const tags = node("div", "service-list");
+  for (const model of task ? item.models : [item.model]) {
+    tags.append(node("span", "model-chip", getSeriesLabel("model", model)));
+  }
+  if (task) {
+    const known = item.service_tiers || [item.has_fast && "fast", item.has_ultrafast && "ultrafast",
+      state.filters.tier].filter(k => TIERS.includes(k));
+    for (const tier of TIERS) if (known.includes(tier)) tags.append(serviceBadge(tier));
+    tags.append(node("span", "agent-count", `${dict.agentCount(item.subagent_count)} · ${dict.agentShare} ${fmtPct(item.subagent_share)}`));
+  } else {
+    tags.append(serviceBadge(item.service_tier, item.tier_multiplier), makeEffortSignal(item.effort), dict.effortShort[item.effort] || dict.effortShort.unset);
+  }
+  body.append(meta, title, tags);
+  const stats = node("div", "event-figures");
+  stats.append(node("span", "", dict.callsFmt(item.calls)), node("span", "", tokenCount(item.total_tokens)), node("strong", "", fmtUsd(item.cost_total)));
+  summary.append(body, stats, makeChevron());
+  card.append(summary);
+  function fill() {
+    const details = node("div", "event-details");
+    if (task) {
+      let n = 0;
+      for (const child of item.children) {
+        const entry = node("div", "agent-row");
+        const share = item.cost_total ? child.cost / item.cost_total : 0;
+        const kind = child.is_root ? dict.root : `${dict.agent} ${++n}`;
+        const bar = node("div", "rank-bar-bg");
+        const fill = node("div", "rank-bar-fill");
+        fill.style.width = Math.min(100, share * 100) + "%";
+        bar.append(fill);
+        entry.append(node("strong", "", !logs.masked && child.title ? kind + " · " + child.title : kind),
+          node("span", "", `${dict.callsFmt(child.calls)} · ${tokenCount(child.tokens)} · ${fmtUsd(child.cost)} (${fmtPct(share)})`), bar);
+        details.append(entry);
+      }
+      const button = node("button", "pill-btn primary-action", dict.viewCalls);
+      button.onclick = () => drillToCalls({ root_sid: item.root_sid, machine: item.machine, title: item.title });
+      details.append(button);
+    } else {
+      const breakdown = node("dl", "call-breakdown");
+      const values = [
+        [dict.input, item.total_input], [dict.colUncached, item.input_uncached],
+        [dict.colCacheRead, item.cache_read], [dict.colCacheWrite, item.cache_write],
+        [dict.colOutput, item.output], [dict.reasoning, item.reasoning],
+        [dict.base, fmtUsd(item.cost_base)], [item.cost_tier_extra < 0 ? dict.discount : dict.premium, signedUSD(item.cost_tier_extra)],
+        [dict.colCost, fmtUsd(item.cost_total)],
+      ];
+      for (const [key, value] of values) {
+        const pair = node("div");
+        pair.append(node("dt", "", key), node("dd", "", value.toLocaleString()));
+        breakdown.append(pair);
+      }
+      details.append(breakdown);
+    }
+    card.append(details);
+  }
+  const expanded = logs.page.open;
+  card.ontoggle = () => {
+    if (card.open && card.children.length === 1) fill();
+    if (card.open) expanded.add(index);
+    else expanded.delete(index);
+  };
+  if (expanded.has(index)) { fill(); card.open = true; }
+  return card;
+}
+
+function tokenCount(n) { return fmtTok(n) + " " + t().tokenUnit; }
+
+function drawEvents(panel, task, appendFrom = 0) {
+  const dict = t();
+  const page = logs.page;
+  const list = panel.querySelector(".event-list");
+  const totals = panel.querySelector(".event-totals");
+  const more = panel.querySelector(".load-more");
+  more.hidden = !page?.has_more;
+  more.disabled = false;
+  more.textContent = dict.loadMore;
+  if (!page) {
+    totals.textContent = dict.loading;
+    list.replaceChildren(...Array.from({ length: 3 }, () => node("div", "skeleton")));
+    return;
+  }
+  const parts = [task ? page.total_tasks.toLocaleString() + " " + dict.taskCount : page.total_rows.toLocaleString() + " " + dict.rowCount,
+    dict.callsFmt(page.total_calls), tokenCount(page.total_tokens), fmtUsd(page.total_cost)];
+  if (task) parts.push(dict.agentShare + " " + fmtUsd(page.subagent_cost));
+  if (page.total_tier_extra) parts.push(dict.tierNet + " " + signedUSD(page.total_tier_extra));
+  totals.replaceChildren(...parts.map(v => node("span", "", v)));
+  if (!appendFrom) list.replaceChildren();
+  if (!page.items.length) list.append(node("div", "empty-state", dict.noFilteredData));
+  for (let i = appendFrom; i < page.items.length; i++) list.append(eventCard(page.items[i], task, i));
+}
+
+function renderEventView(view) {
+  const panel = $("panel-" + view);
+  const task = view === "tasks";
+  const dict = t();
+  $("rank-sub").textContent = canQuery() ? (task ? dict.tasksHint : dict.callsHint) : "";
+  if (!canQuery() || state.range?.source === "daily_fallback") {
+    panel.replaceChildren(node("div", "empty-state", dict.dailyOnly));
+    return;
+  }
+  const config = logs[view];
+  const drill = task ? null : logs.drill;
+  if (!panel.querySelector(".event-toolbar")) panel.replaceChildren($("event-view").content.cloneNode(true));
+  const search = panel.querySelector("input");
+  search.placeholder = dict.search;
+  search.setAttribute("aria-label", dict.search);
+  if (search.value !== config.q) search.value = config.q;
+  search.type = logs.masked ? "password" : "search";
+  search.oninput = () => {
+    config.q = search.value;
+    clearTimeout(config.timer);
+    config.timer = setTimeout(() => { if (state.rankView === view) renderEventView(view); }, 260);
+  };
+  function select(selector, options, value, label, change) {
+    const menu = panel.querySelector(selector);
+    menu.setAttribute("aria-label", label);
+    menu.replaceChildren(...options.map(k => new Option(k === "all" ? dict.tierAll : dict[k], k)));
+    menu.value = value;
+    menu.onchange = () => change(menu.value);
+  }
+  select(".event-sort", ["cost_desc", "tokens_desc", "ts_desc"], config.sort, dict.sort, sort => {
+    config.sort = sort;
+    renderEventView(view);
+  });
+  select(".event-tier", ["all", "accelerated", ...TIERS], state.filters.tier, dict.tier, tier => {
+    state.filters.tier = tier;
+    resetSeries();
+    timePanel.loadBins();
+    renderAll();
+  });
+  const mask = panel.querySelector(".privacy-toggle");
+  mask.textContent = logs.masked ? dict.masked : dict.mask;
+  mask.title = dict.maskHint;
+  mask.setAttribute("aria-pressed", String(logs.masked));
+  mask.onclick = () => {
+    logs.masked = !logs.masked;
+    try { localStorage.setItem("tokenglass-masked", String(logs.masked)); } catch {}
+    renderEventView(view);
+  };
+  const chip = panel.querySelector(".drill-chip");
+  chip.hidden = !drill;
+  if (!drill) chip.textContent = "";
+  if (drill) {
+    chip.textContent = (drill.root_sid ? `${dict.taskTree} · ${eventTitle(drill.title)}` : `${dict.slice} · ${drill.label}`) + " ×";
+    chip.title = dict.clearDrill;
+    chip.onclick = () => { logs.drill = null; renderEventView(view); };
+  }
+  const params = { ...currentBounds(), ...queryFilters(), sort: config.sort, limit: 30 };
+  if (drill?.root_sid) Object.assign(params, { machine: drill.machine, root_sid: drill.root_sid });
+  else if (drill) Object.assign(params, { start: drill.start, end: drill.end });
+  const query = config.q.trim();
+  if (query) {
+    const match = Object.entries(state.raw.pricing.models).find(([, p]) => p.display?.toLowerCase() === query.toLowerCase());
+    params.q = match ? match[0] : query;
+  }
+  const key = JSON.stringify([view, params]);
+  const more = panel.querySelector(".load-more");
+  async function fetchPage(cursor) {
+    logs.request?.abort();
+    logs.request = new AbortController();
+    const signal = logs.request.signal;
+    more.disabled = true;
+    more.textContent = t().loading;
+    panel.setAttribute("aria-busy", "true");
+    try {
+      const result = await readAPI(view, cursor ? { ...params, cursor } : params, signal);
+      if (signal.aborted) return;
+      const prev = cursor ? logs.page.items : [];
+      logs.page = { ...result, items: prev.concat(result.items), open: logs.page?.open || new Set() };
+      drawEvents(panel, task, prev.length);
+    } catch (error) {
+      if (signal.aborted) return;
+      logs.key = "";
+      if (!cursor) panel.querySelector(".event-list").replaceChildren();
+      panel.querySelector(".event-totals").textContent = t().failed;
+      more.hidden = false;
+      more.disabled = false;
+      more.textContent = t().retry;
+    } finally {
+      if (!signal.aborted) panel.setAttribute("aria-busy", "false");
+    }
+  }
+  more.onclick = () => fetchPage(logs.page?.next_cursor);
+  const changed = logs.key !== key;
+  if (changed) { invalidateLog(false); logs.key = key; }
+  drawEvents(panel, task);
+  if (changed) fetchPage();
+}
+
 function renderRankSection() {
+  if (!state.raw) return;
+  if (state.rankView === "tasks" || state.rankView === "calls") {
+    $("rank-heading").textContent = t().rankHeads[state.rankView];
+    renderEventView(state.rankView);
+    return;
+  }
   const dict = t();
   const records = getFilteredRecords();
   const dates = getActiveDates();
@@ -1740,15 +2549,15 @@ function renderRankSection() {
   } else if (state.rankView === "tool") {
     const items = aggregateRank(records, (r) => r.tool, (r) => ({
       id: `${r.machine}|${r.account}`,
-      label: `${getSeriesLabel("machine", r.machine)} · ${r.account}`,
+      label: `${getSeriesLabel("machine", r.machine)} · ${r.account === "default" ? dict.defaultAccount : r.account}`,
       icons: [getMachineIcon(r.machine)],
     }));
     document.getElementById("rank-sub").textContent = dict.rankSubs.tool(items.length);
-    renderRankList("rank-list-tool", items, (k) => getSeriesColor("tool", k), (k) => TOOL_ICONS[k] || null, (k) => k, (it) => dict.profilesFmt(it.subs.size));
+    renderRankList("rank-list-tool", items, (k) => getSeriesColor("tool", k), (k) => TOOL_ICONS[k] || null, (k) => getSeriesLabel("tool", k), (it) => dict.profilesFmt(it.subs.size));
   } else if (state.rankView === "machine") {
     const items = aggregateRank(records, (r) => r.machine, (r) => ({
       id: `${r.tool}|${r.family}`,
-      label: `${r.tool} · ${r.family}`,
+      label: `${getSeriesLabel("tool", r.tool)} · ${getSeriesLabel("family", r.family)}`,
       icons: [TOOL_ICONS[r.tool], FAMILY_ICONS[r.family]],
     }));
     document.getElementById("rank-sub").textContent = dict.rankSubs.machine(items.length);
@@ -1780,6 +2589,7 @@ function renderAll() {
   if (!state.raw) return;
   const dates = getActiveDates();
   const records = getFilteredRecords();
+  renderWindow();
   renderHeaderMeta(dates);
   renderFilterBars();
   renderKPIs(records, dates);
@@ -1808,14 +2618,12 @@ function buildPosterData() {
   const records = getFilteredRecords();
   const sum = summarize(records);
 
-  const dailyMap = new Map(dates.map((d) => [d, 0]));
-  for (const r of records) dailyMap.set(r.date, (dailyMap.get(r.date) || 0) + r.total_tokens);
-  const sparkline = dates.map((d) => dailyMap.get(d) || 0);
+  const sparkline = sparkValues(records, dates, r => r.total_tokens);
 
   const allDates = state.raw?.dates || dates;
   const hmRecords = getFilteredRecords(allDates);
   const hmDayMap = new Map();
-  for (const r of hmRecords) hmDayMap.set(r.date, (hmDayMap.get(r.date) || 0) + metricValue(r));
+  for (const r of hmRecords) hmDayMap.set(r.date, (hmDayMap.get(r.date) || 0) + r.total_tokens);
 
   let activeDays = 0, peakVal = 0, peakDate = "";
   const nonZero = [];
@@ -1885,21 +2693,23 @@ function buildPosterData() {
 
   const scopeParts = [];
   if (state.filters.machine !== "all") scopeParts.push(getSeriesLabel("machine", state.filters.machine));
-  if (state.filters.tool !== "all") scopeParts.push(state.filters.tool);
-  if (state.filters.family !== "all") scopeParts.push(state.filters.family);
+  if (state.filters.tool !== "all") scopeParts.push(getSeriesLabel("tool", state.filters.tool));
+  if (state.filters.family !== "all") scopeParts.push(getSeriesLabel("family", state.filters.family));
   if (state.filters.effort !== "all") scopeParts.push(dict.effortShort[state.filters.effort]);
+  if (state.filters.tier !== "all") scopeParts.push(dict[state.filters.tier]);
   const scopeLabel = scopeParts.length ? scopeParts.join(" · ") : dict.scopeAll;
 
   const machines = (state.raw?.machines || []).map((m) => m.label || m.id);
   const reasRatio = sum.output > 0 ? sum.reasoning / sum.output : 0;
   const activePct = allDates.length ? ((activeDays / allDates.length) * 100).toFixed(1) + "%" : "0%";
   const genShort = (state.raw?.generated_at || new Date().toISOString()).replace("T", " ").slice(0, 16);
-  const shortRange = dates.length ? `${dates[0].slice(5).replace("-", ".")} — ${dates[dates.length - 1].slice(5).replace("-", ".")}` : "";
-
+  const { start, end } = currentBounds();
+  const dateRange = dates.length ? (state.range ? localStamp(start) + " ~ " + localStamp(end) : dates[0] + " ~ " + dates.at(-1)) : "";
+  const shortRange = state.range ? localStamp(start).slice(11) + " ~ " + localStamp(end).slice(11) : dateRange.slice(5).replace(/~ \d{4}-/, "~ ");
   return {
-    days: state.days,
-    dateRange: dates.length ? `${dates[0]} ~ ${dates[dates.length - 1]}` : "",
-    shortRange,
+    dateRange, shortRange, windowTitle: timeLabel(), windowValue: state.quick || !state.range ? timeLabel(true) :
+      (dates.length === 1 ? dates[0] : timeLabel(true)),
+    lang: state.lang,
     scopeLabel,
     machines,
     totalTokensFmt: fmtTok(sum.totalTokens),
@@ -1915,7 +2725,7 @@ function buildPosterData() {
     activeDays,
     hmTotalDays: allDates.length,
     activePctFmt: activePct,
-    peakFmt: peakDate ? `${fmtMetric(peakVal)} (${peakDate.slice(5)})` : "—",
+    peakFmt: peakDate ? `${fmtTok(peakVal)} (${peakDate.slice(5)})` : "…",
     hmTheme: ["Claude", "GPT", "Gemini"].includes(state.filters.family) ? state.filters.family : "default",
     hmWeeks,
     hmMonthLabels,
@@ -1986,7 +2796,9 @@ function bindPosterControls() {
     if (!file) return;
     const url = URL.createObjectURL(file);
     const img = new Image();
+    img.onerror = () => URL.revokeObjectURL(url);
     img.onload = () => {
+      URL.revokeObjectURL(url);
       posterOpts.customArtImg = img;
       posterOpts.backdrop = "custom";
       syncPosterButtons();
@@ -2027,14 +2839,13 @@ function bindPosterControls() {
     try {
       const blob = await new Promise((resolve) => canvas.toBlob(resolve, "image/png"));
       if (!blob || !navigator.clipboard || !window.ClipboardItem) {
-        throw new Error("Clipboard image copy is unavailable in this browser — please use Download PNG.");
+        throw new Error(t().copyFail);
       }
       await navigator.clipboard.write([new ClipboardItem({ "image/png": blob })]);
-      const prev = copyBtn.textContent;
       copyBtn.textContent = t().copied;
-      setTimeout(() => { copyBtn.textContent = prev; }, 1800);
+      setTimeout(() => { copyBtn.textContent = t().copyPng; }, 1800);
     } catch (err) {
-      alert(err.message || "Copy failed — please download PNG.");
+      alert(t().copyFail);
     }
   });
 }
@@ -2065,12 +2876,10 @@ function bindGlobalControls() {
   }
 
   for (const btn of document.querySelectorAll("[data-days]")) {
-    btn.addEventListener("click", () => {
-      state.days = Number(btn.dataset.days);
-      state.selectedDate = null;
-      for (const b of document.querySelectorAll("[data-days]")) b.setAttribute("aria-pressed", String(b === btn));
-      renderAll();
-    });
+    btn.onclick = () => dailyWindow(Number(btn.dataset.days));
+  }
+  for (const btn of document.querySelectorAll("[data-quick-range]")) {
+    btn.onclick = () => applyWindow(quickWindow(btn.dataset.quickRange), btn.dataset.quickRange);
   }
 
   for (const btn of document.querySelectorAll("[data-groupby]")) {
@@ -2083,10 +2892,10 @@ function bindGlobalControls() {
   }
 
   document.getElementById("btn-reset-filters").addEventListener("click", () => {
-    state.filters = { machine: "all", tool: "all", family: "all", effort: "all" };
-    state.hiddenSeries.clear();
-    state.selectedDate = null;
-    state.selectedHeatmapDate = null;
+    state.filters = { machine: "all", tool: "all", family: "all", effort: "all", tier: "all" };
+    resetSeries();
+    invalidateLog();
+    timePanel.loadBins();
     renderAll();
   });
 
@@ -2102,17 +2911,22 @@ function bindGlobalControls() {
     dot.classList.add("loading");
     lbl.textContent = t().refreshing;
     try {
-      const resp = await fetch("./api/refresh", { method: "POST" });
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+      await readAPI("refresh", null, undefined, "POST");
       await loadUsage();
     } catch (err) {
-      alert(`Sync failed: ${err.message}`);
+      message("failed");
     } finally {
       refreshBtn.disabled = false;
       dot.classList.remove("loading");
       lbl.textContent = t().refresh;
     }
   });
+
+  setInterval(() => {
+    if (document.hidden) return;
+    updateChartClock();
+    timePanel.updateClock();
+  }, 30000);
 
   let resizeTimer = null;
   window.addEventListener("resize", () => {
@@ -2124,34 +2938,53 @@ function bindGlobalControls() {
 }
 
 async function loadUsage() {
-  let resp = null;
-  try {
-    resp = await fetch("./api/usage");
-    if (!resp.ok) resp = null;
-  } catch (e) {
-    resp = null;
+  const first = !state.raw;
+  if (state.staticMode) {
+    $("btn-refresh").disabled = true;
+    $("refresh-label").textContent = t().staticSnapshot;
+    const resp = await fetch("./data/usage.json");
+    if (!resp.ok) throw new Error(String(resp.status));
+    state.raw = await resp.json();
+  } else {
+    state.raw = await readAPI("usage");
   }
-
-  if (!resp) {
-    // Seamless static export fallback (GitHub Pages / Cloudflare Pages / Vercel)
-    resp = await fetch("./data/usage.json");
-    if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-    state.staticMode = true;
-    const refreshBtn = document.getElementById("btn-refresh");
-    if (refreshBtn) {
-      refreshBtn.disabled = true;
-      document.getElementById("refresh-label").textContent = t().staticSnapshot;
+  invalidateLog();
+  if (state.staticMode) $("load-progress").hidden = true;
+  if (!canQuery()) {
+    rangeRequest?.abort();
+    $("btn-share-poster").disabled = false;
+    timePanel.close();
+    state.range = state.quick = null;
+  }
+  renderAll();
+  document.body.classList.add("ready");
+  if (canQuery()) {
+    const params = new URLSearchParams(location.search);
+    const from = params.get("from"), to = params.get("to");
+    if (!first && state.quick) await applyWindow(quickWindow(state.quick), state.quick);
+    else if (from !== null || to !== null) {
+      const bounds = { start: Number(from), end: Number(to) };
+      if (/^\d+$/.test(from) && /^\d+$/.test(to) && validWindow(bounds)) {
+        const quick = params.get("window");
+        const span = bounds.end - bounds.start + 1;
+        const matches = (quick === "3h" && span === 10800) || (quick === "24h" && span === 86400) ||
+          (quick === "today" && bounds.start === quickWindow("today").start && bounds.end === quickWindow("today").end);
+        await applyWindow(bounds, matches ? quick : null);
+      } else message("invalidTime");
     }
   }
-
-  state.raw = await resp.json();
-  renderAll();
   requestAnimationFrame(() => LiquidGlass.refreshAll());
 }
 
+const timePanel = createTimePanel({ t, read: readAPI, canQuery, getBounds: currentBounds,
+  apply: applyWindow, message, getFilters: queryFilters, metric: () => state.metric });
 initModernWebFeatures();
 bindGlobalControls();
 LiquidGlass.init();
-loadUsage().catch((err) => {
-  document.getElementById("meta-subtitle").textContent = `Load error: ${err.message}`;
+loadUsage().catch(() => {
+  $("load-progress").hidden = true;
+  document.body.classList.add("ready");
+  message("failed");
+  const subtitle = $("meta-subtitle");
+  if (subtitle) { subtitle.dataset.i18n = "failed"; subtitle.textContent = t().failed; }
 });

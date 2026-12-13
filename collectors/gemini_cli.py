@@ -1,42 +1,40 @@
 """Google Gemini CLI collector (~/.gemini/tmp/*/chats/session-*.json)."""
 
-import glob
 import json
 import os
 
-from .common import add_rec, normalize_model, parse_iso_ts, ts_to_date
+from .common import (add_rec, anonymous_id, collector_error, normalize_model, normalize_service_tier,
+                     parse_iso_ts, profile_dirs, register_session, walk_files, ts_to_date)
 
 
-def collect(buckets, cutoff_ts, notes, home_dir=None):
+def collect(buckets, cutoff_ts, notes, home_dir=None, *, events=None, sessions=None, include_titles=True):
     home = home_dir or os.path.expanduser("~")
-    patterns = [
-        os.path.join(home, ".gemini", "tmp", "*", "chats", "session-*.json"),
-        os.path.join(home, ".gemini", "chats", "session-*.json"),
-    ]
-    files = []
-    for pat in patterns:
-        files.extend(glob.glob(pat))
+    base = os.path.join(home, ".gemini")
+    roots = [os.path.join(base, "chats")]
+    tmp = os.path.join(base, "tmp")
+    if os.path.isdir(tmp):
+        roots.extend(p / "chats" for p in profile_dirs(tmp, "", notes))
+    files = [fp for root in roots for fp in walk_files(root, ".json", notes, "gemini")
+             if os.path.basename(fp).startswith("session-")]
 
     for fp in sorted(set(files)):
         try:
             if os.path.getmtime(fp) < cutoff_ts - 86400:
                 continue
-        except OSError:
-            continue
-
-        try:
-            with open(fp, "r", encoding="utf-8", errors="replace") as f:
+            with open(fp, "r", encoding="utf-8") as f:
                 data = json.load(f)
-        except PermissionError:
-            notes.append(f"permission_denied:{fp}")
-            continue
-        except Exception as exc:
-            notes.append(f"gemini_cli_err:{os.path.basename(fp)}:{exc}")
+        except (OSError, ValueError) as exc:
+            collector_error(notes, "gemini_cli", exc)
             continue
 
         if not isinstance(data, dict):
+            collector_error(notes, "gemini", ValueError())
             continue
         sid = data.get("sessionId") or os.path.splitext(os.path.basename(fp))[0]
+        sid = anonymous_id("gcli", sid)
+        register_session(sessions, sid, "Gemini CLI",
+                         (data.get("title") or data.get("summary")) if include_titles else "",
+                         data.get("cwd") if include_titles else "")
         messages = data.get("messages")
         if not isinstance(messages, list):
             continue
@@ -64,5 +62,8 @@ def collect(buckets, cutoff_ts, notes, home_dir=None):
             uncached = max(0, in_tok - cr_tok)
             add_rec(
                 buckets, ts_to_date(ts), "Gemini CLI", "default", fam, model, raw_ef,
-                f"gcli:{sid}", 1, uncached, 0, 0, cr_tok, out_tok + reas_tok if out_tok < reas_tok else out_tok, reas_tok,
+                sid, 1, uncached, 0, 0, cr_tok, out_tok + reas_tok if out_tok < reas_tok else out_tok, reas_tok,
+                service_tier=normalize_service_tier(m.get("service_tier") or tokens.get("service_tier")
+                                                    or data.get("service_tier"), m.get("speed")),
+                events=events, ts=ts,
             )

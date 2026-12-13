@@ -1,36 +1,27 @@
 """OpenCode CLI collector (~/.local/share/opencode/storage/message/**/*.json)."""
 
-import glob
 import json
 import os
 
-from .common import add_rec, normalize_model, parse_iso_ts, ts_to_date
+from .common import (add_rec, anonymous_id, collector_error, normalize_model, normalize_service_tier,
+                     parse_iso_ts, register_session, ts_to_date, walk_files)
 
 
-def collect(buckets, cutoff_ts, notes, home_dir=None):
+def collect(buckets, cutoff_ts, notes, home_dir=None, *, events=None, sessions=None, include_titles=True):
     home = home_dir or os.path.expanduser("~")
     msg_root = os.path.join(home, ".local", "share", "opencode", "storage", "message")
-    if not os.path.isdir(msg_root):
-        return
-
-    for fp in glob.glob(os.path.join(msg_root, "**", "*.json"), recursive=True):
+    for fp in walk_files(msg_root, ".json", notes, "opencode"):
         try:
             if os.path.getmtime(fp) < cutoff_ts - 86400:
                 continue
-        except OSError:
-            continue
-
-        try:
-            with open(fp, "r", encoding="utf-8", errors="replace") as f:
+            with open(fp, "r", encoding="utf-8") as f:
                 obj = json.load(f)
-        except PermissionError:
-            notes.append(f"permission_denied:{fp}")
-            continue
-        except Exception as exc:
-            notes.append(f"opencode_err:{os.path.basename(fp)}:{exc}")
+        except (OSError, ValueError) as exc:
+            collector_error(notes, "opencode", exc)
             continue
 
         if not isinstance(obj, dict):
+            collector_error(notes, "opencode", ValueError())
             continue
         tokens = obj.get("tokens")
         if not isinstance(tokens, dict):
@@ -52,8 +43,13 @@ def collect(buckets, cutoff_ts, notes, home_dir=None):
         raw_model = obj.get("modelID") or obj.get("model") or "unknown"
         raw_ef = obj.get("reasoningEffort") or obj.get("effort") or obj.get("variant")
         sid = obj.get("sessionID") or os.path.basename(os.path.dirname(fp))
+        sid = anonymous_id("oc", sid)
+        register_session(sessions, sid, "OpenCode", obj.get("title") if include_titles else "",
+                         (obj.get("cwd") or (obj.get("path") or {}).get("cwd")) if include_titles else "")
         fam, model = normalize_model(raw_model)
         add_rec(
             buckets, ts_to_date(ts), "OpenCode", "default", fam, model, raw_ef,
-            f"oc:{sid}", 1, in_tok, cw_tok, 0, cr_tok, out_tok + reas_tok, reas_tok,
+            sid, 1, in_tok, cw_tok, 0, cr_tok, out_tok + reas_tok, reas_tok,
+            service_tier=normalize_service_tier(obj.get("service_tier") or tokens.get("service_tier"), obj.get("speed")),
+            events=events, ts=ts,
         )

@@ -514,7 +514,7 @@ function drawMasthead(ctx, x, y, w, pal, brandName, rightText, compact = false) 
   ctx.restore();
 }
 
-function drawKicker(ctx, x, y, text, pal, fontSize = 22) {
+function drawKicker(ctx, x, y, text, pal, fontSize, maxWidth) {
   ctx.save();
   const barW = fontSize >= 20 ? 44 : 32;
   const g = ctx.createLinearGradient(x, y, x + barW, y);
@@ -526,7 +526,7 @@ function drawKicker(ctx, x, y, text, pal, fontSize = 22) {
   ctx.fillStyle = pal.cyan;
   ctx.font = `600 ${fontSize}px ${FONT_SANS}`;
   ctx.textBaseline = "top";
-  ctx.fillText(text, x + barW + 14, y);
+  ctx.fillText(text, x + barW + 14, y, maxWidth - barW - 14);
   ctx.restore();
 }
 
@@ -596,7 +596,7 @@ function drawThreeColRail(ctx, x, y, w, h, cols, pal, compact = false) {
     const fitted = fitFont(ctx, col.value, innerW, {
       weight: 800,
       maxSize: maxSz,
-      minSize: compact ? 21 : 28,
+      minSize: col.highlightBoost ? 15 : (compact ? 21 : 28),
       family: FONT_DISPLAY,
     });
     ctx.fillStyle = col.goldGradient
@@ -629,7 +629,7 @@ function drawHeatmapSection(ctx, x, y, w, data, pal, lang, compact = false) {
   ctx.font = `600 ${compact ? 13 : 16}px ${FONT_MONO}`;
   ctx.textBaseline = "top";
   const hmHeading = lang === "zh"
-    ? `ACTIVITY MATRIX · 近 ${data.hmTotalDays} 天`
+    ? `活跃日历 · 近 ${data.hmTotalDays} 天`
     : `ACTIVITY MATRIX · ${data.hmTotalDays} DAYS`;
   drawTrackedText(ctx, hmHeading, x, headY, compact ? 1.4 : 2.0, "left");
 
@@ -691,7 +691,8 @@ function drawModelsSection(ctx, x, y, w, data, pal, showCost, { rowPitch = 74, c
   ctx.fillStyle = pal.ink3;
   ctx.font = `600 ${compact ? 13 : 16}px ${FONT_MONO}`;
   ctx.textBaseline = "top";
-  drawTrackedText(ctx, `MODEL BREAKDOWN · TOP ${Math.min(maxItems, data.topModels.length)}`, x, headY, compact ? 1.4 : 2.0, "left");
+  const count = Math.min(maxItems, data.topModels.length);
+  drawTrackedText(ctx, data.lang === "zh" ? `模型排行 · 前 ${count} 名` : `MODEL BREAKDOWN · TOP ${count}`, x, headY, compact ? 1.4 : 2.0, "left");
 
   if (!compact) {
     const fams = [
@@ -813,8 +814,8 @@ function drawEffortDock(ctx, x, y, w, h, data, pal, lang, compact = false) {
   ctx.fillStyle = pal.ink3;
   ctx.font = `600 ${compact ? 11.5 : 15}px ${FONT_MONO}`;
   const title = compact
-    ? (lang === "zh" ? "REASONING · 思考强度" : "REASONING EFFORT")
-    : (lang === "zh" ? "REASONING EFFORT · 思考强度分布" : "REASONING EFFORT · 5-TIER SPECTRUM");
+    ? (lang === "zh" ? "思考强度" : "REASONING EFFORT")
+    : (lang === "zh" ? "思考强度分布" : "REASONING EFFORT · 5-TIER SPECTRUM");
   drawTrackedText(ctx, title, x + padX, y + padY, compact ? 1.0 : 1.7, "left");
 
   ctx.fillStyle = pal.cyan;
@@ -871,13 +872,13 @@ function drawFooter(ctx, x, y, w, data, pal, handle, compact = false) {
   ctx.fillStyle = pal.ink2;
   ctx.font = `500 ${sz}px ${FONT_SANS}`;
   const leftTxt = data.machines.join("  ·  ");
-  ctx.fillText(leftTxt, x, y);
+  ctx.fillText(leftTxt, x, y, w * 0.47);
 
   ctx.fillStyle = pal.ink3;
   ctx.font = `500 ${compact ? 13 : 15.5}px ${FONT_MONO}`;
   ctx.textAlign = "right";
   const rightHandle = (handle || "tokenglass.dev").trim();
-  ctx.fillText(`${rightHandle}  ·  ${data.generatedShort}`, x + w, y);
+  ctx.fillText(`${rightHandle}  ·  ${data.generatedShort}`, x + w, y, w * 0.51);
   ctx.restore();
 }
 
@@ -903,7 +904,7 @@ export async function renderSharePoster(canvas, data, opts) {
   const isZh = lang === "zh";
   const railCols = [
     {
-      eyebrow: "CACHE HIT",
+      eyebrow: isZh ? "缓存命中率" : "CACHE HIT",
       eyebrowColor: pal.cyan,
       value: data.cacheRateFmt,
       sub: showCost
@@ -913,7 +914,7 @@ export async function renderSharePoster(canvas, data, opts) {
     },
     showCost
       ? {
-          eyebrow: "API VALUE",
+          eyebrow: isZh ? "估算 API 费用" : "API VALUE",
           eyebrowColor: pal.mint,
           value: data.costTotalFmt,
           goldGradient: true,
@@ -921,16 +922,16 @@ export async function renderSharePoster(canvas, data, opts) {
           subColor: pal.ink2,
         }
       : {
-          eyebrow: "DAILY AVG",
+          eyebrow: isZh ? "日均消耗" : "DAILY AVG",
           eyebrowColor: pal.mint,
           value: data.dailyAvgFmt,
           sub: isZh ? `思考占输出 ${data.thinkingPctFmt}` : `Reasoning ${data.thinkingPctFmt}`,
           subColor: pal.ink2,
         },
     {
-      eyebrow: "TIME WINDOW",
+      eyebrow: isZh ? "时间窗" : "TIME WINDOW",
       eyebrowColor: pal.gold,
-      value: isZh ? `近 ${data.days} 天` : `Last ${data.days}D`,
+      value: data.windowValue,
       valueColor: pal.cyan,
       highlightBoost: true,
       sub: data.shortRange || data.dateRange,
@@ -938,9 +939,10 @@ export async function renderSharePoster(canvas, data, opts) {
     },
   ];
 
+  const telemetry = isZh ? "AI 消耗概览" : "AI TELEMETRY";
   const kickerText = isZh
-    ? `近 ${data.days} 天 AI 算力战报 · ${data.scopeLabel}`
-    : `LAST ${data.days} DAYS AI TELEMETRY · ${data.scopeLabel}`;
+    ? `${data.windowTitle} AI 算力战报 · ${data.scopeLabel}`
+    : `${data.windowTitle} AI TELEMETRY · ${data.scopeLabel}`;
   const sessCallText = isZh
     ? `${data.sessionsFmt} 会话  ·  ${data.callsFmt} 请求`
     : `${data.sessionsFmt} sessions  ·  ${data.callsFmt} requests`;
@@ -952,9 +954,9 @@ export async function renderSharePoster(canvas, data, opts) {
     const ctx = canvas.getContext("2d");
 
     drawBackdrop(ctx, W, H, pal, 504, backdrop, customArtImg);
-    drawMasthead(ctx, M, 68, CW, pal, brandName, `AI TELEMETRY · ${data.days}D`, false);
+    drawMasthead(ctx, M, 68, CW, pal, brandName, `${telemetry} · ${data.windowValue}`, false);
     drawHorizonRule(ctx, M, 134, CW, pal, false);
-    drawKicker(ctx, M, 178, kickerText, pal, 22);
+    drawKicker(ctx, M, 178, kickerText, pal, 22, CW);
 
     const heroY = 232;
     const heroFit = fitFont(ctx, data.totalTokensFmt, CW - 180, { weight: 800, maxSize: 146, minSize: 88, family: FONT_DISPLAY });
@@ -966,7 +968,7 @@ export async function renderSharePoster(canvas, data, opts) {
     ctx.fillText(heroFit.text, M, heroBaseline);
     ctx.fillStyle = pal.cyan;
     ctx.font = `700 28px ${FONT_MONO}`;
-    drawTrackedText(ctx, "TOKENS", M + heroFit.width + 18, heroBaseline - 6, 3.2, "left");
+    drawTrackedText(ctx, isZh ? "Token 量" : "TOKENS", M + heroFit.width + 18, heroBaseline - 6, 3.2, "left");
     ctx.restore();
 
     const subRowY = 414;
@@ -994,9 +996,9 @@ export async function renderSharePoster(canvas, data, opts) {
     const ctx = canvas.getContext("2d");
 
     drawBackdrop(ctx, W, H, pal, 388, backdrop, customArtImg);
-    drawMasthead(ctx, M, 50, CW, pal, brandName, `AI TELEMETRY · ${data.days}D`, false);
+    drawMasthead(ctx, M, 50, CW, pal, brandName, `${telemetry} · ${data.windowValue}`, false);
     drawHorizonRule(ctx, M, 108, CW, pal, false);
-    drawKicker(ctx, M, 138, kickerText, pal, 20);
+    drawKicker(ctx, M, 138, kickerText, pal, 20, CW);
 
     const heroFit = fitFont(ctx, data.totalTokensFmt, CW - 160, { weight: 800, maxSize: 116, minSize: 76, family: FONT_DISPLAY });
     ctx.save();
@@ -1007,7 +1009,7 @@ export async function renderSharePoster(canvas, data, opts) {
     ctx.fillText(heroFit.text, M, heroBaseline);
     ctx.fillStyle = pal.cyan;
     ctx.font = `700 24px ${FONT_MONO}`;
-    drawTrackedText(ctx, "TOKENS", M + heroFit.width + 16, heroBaseline - 5, 2.8, "left");
+    drawTrackedText(ctx, isZh ? "Token 量" : "TOKENS", M + heroFit.width + 16, heroBaseline - 5, 2.8, "left");
     ctx.restore();
 
     const subRowY = 312;
@@ -1034,14 +1036,14 @@ export async function renderSharePoster(canvas, data, opts) {
     const ctx = canvas.getContext("2d");
 
     drawBackdrop(ctx, W, H, pal, 290, backdrop, customArtImg);
-    drawMasthead(ctx, M, 38, CW, pal, brandName, `AI TELEMETRY · ${data.dateRange}`, true);
+    drawMasthead(ctx, M, 38, CW, pal, brandName, `${telemetry} · ${data.dateRange}`, true);
     drawHorizonRule(ctx, M, 84, CW, pal, false);
 
     const leftW = 656, gutter = 44, rightX = M + leftW + gutter, rightW = CW - leftW - gutter;
     ctx.fillStyle = pal.line;
     ctx.fillRect(M + leftW + gutter / 2, 108, 1, H - 180);
 
-    drawKicker(ctx, M, 108, kickerText, pal, 16.5);
+    drawKicker(ctx, M, 108, kickerText, pal, 16.5, leftW);
     const heroFit = fitFont(ctx, data.totalTokensFmt, leftW - 140, { weight: 800, maxSize: 90, minSize: 64, family: FONT_DISPLAY });
     ctx.save();
     ctx.fillStyle = pal.ink1;
@@ -1051,7 +1053,7 @@ export async function renderSharePoster(canvas, data, opts) {
     ctx.fillText(heroFit.text, M, heroBase);
     ctx.fillStyle = pal.cyan;
     ctx.font = `700 20px ${FONT_MONO}`;
-    drawTrackedText(ctx, "TOKENS", M + heroFit.width + 14, heroBase - 4, 2.4, "left");
+    drawTrackedText(ctx, isZh ? "Token 量" : "TOKENS", M + heroFit.width + 14, heroBase - 4, 2.4, "left");
     ctx.restore();
 
     drawSparkline(ctx, M + leftW - 156, 232, 156, 30, data.sparkline, pal);

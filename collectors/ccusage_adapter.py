@@ -13,9 +13,9 @@ from .common import add_rec, normalize_model
 def _infer_tool(model_id, default_tool):
     low = (model_id or "").lower()
     if "claude" in low:
-        return "Claude Code"
+        return "Claude Code CLI"
     if "gpt-" in low or "codex" in low or re.match(r"^o[134](-|$)", low):
-        return "Codex"
+        return "Codex CLI"
     if "gemini" in low:
         return "Gemini CLI"
     return default_tool
@@ -59,7 +59,7 @@ def parse_ccusage_json(raw_text, buckets, default_tool="ccusage"):
                 add_rec(
                     buckets, date, tool, "ccusage", fam, model, mb.get("effort"),
                     f"ccusage:{date}:{model}", int(mb.get("requests") or 1),
-                    in_tok, cw_tok, 0, cr_tok, out_tok, reas_tok,
+                    in_tok, cw_tok, 0, cr_tok, out_tok, reas_tok, service_tier=mb.get("service_tier") or row.get("service_tier"),
                 )
                 imported += 1
         else:
@@ -75,7 +75,7 @@ def parse_ccusage_json(raw_text, buckets, default_tool="ccusage"):
             add_rec(
                 buckets, date, tool, "ccusage", fam, model, row.get("effort"),
                 f"ccusage:{date}:{model}", int(row.get("requests") or 1),
-                in_tok, cw_tok, 0, cr_tok, out_tok, reas_tok,
+                in_tok, cw_tok, 0, cr_tok, out_tok, reas_tok, service_tier=row.get("service_tier"),
             )
             imported += 1
     return imported

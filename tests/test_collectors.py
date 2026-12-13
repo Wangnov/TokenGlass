@@ -1,15 +1,25 @@
 """Unit tests for TokenGlass collectors, pricing engine, ccusage adapter, and demo pipeline."""
 
+import contextlib
 import datetime
+import gzip
+import io
 import json
 import os
 import shutil
+import sqlite3
+import subprocess
 import tempfile
+import threading
+import urllib.error
+import urllib.request
+from pathlib import Path
 import unittest
 from collections import defaultdict
 from unittest import mock
 
-from collectors import claude_code, codex, collect_local, gemini_cli, opencode
+import cli
+from collectors import claude_code, codex, collect_local, collect_local_full
 from collectors.ccusage_adapter import parse_ccusage_json
 from collectors.common import (
     LOCAL_TZ,
@@ -21,6 +31,9 @@ from collectors.common import (
     new_bucket,
     normalize_effort,
     normalize_model,
+    normalize_service_tier,
+    register_session,
+    session_chain,
     parse_iso_ts,
 )
 from collectors.demo_data import generate_demo_records
@@ -89,7 +102,7 @@ class TestCollectorsWithAnonymizedFixtures(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def test_claude_code_streaming_dedup_and_anonymize(self):
-        proj = os.path.join(self.tmp, ".claude-alice@example.com", "projects", "demo-repo")
+        proj = os.path.join(self.tmp, ".claude-" + "@".join(("alice", "example.invalid")), "projects", "demo-repo")
         os.makedirs(proj)
         fp = os.path.join(proj, "sess-001.jsonl")
         # Two streaming chunks with the SAME (requestId, message.id): collector must keep max output_tokens (300) only once
@@ -244,10 +257,332 @@ class TestCollectorsWithAnonymizedFixtures(unittest.TestCase):
         pricing = load_pricing(ROOT_DIR)
         demo_recs, demo_machines = generate_demo_records(days=30, seed=42)
         doc = build_dashboard_document(demo_recs, demo_machines, pricing, days=30)
-        self.assertEqual(doc["schema_version"], 1)
+        self.assertEqual(doc["schema_version"], 2)
         self.assertEqual(len(doc["machines"]), 3)
         self.assertGreater(len(doc["records"]), 50)
         self.assertTrue(all(r["priced"] for r in doc["records"]))
+
+
+class TestV2(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory(prefix="tg-fixture-")
+        self.addCleanup(temp.cleanup)
+        self.home = Path(temp.name)
+        self.now = int(datetime.datetime.now(LOCAL_TZ).timestamp())
+        self.pricing = load_pricing(ROOT_DIR)
+
+    def write(self, name, data):
+        path = self.home / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if isinstance(data, list):
+            text = "".join(json.dumps(obj) + "\n" for obj in data)
+        else:
+            text = json.dumps(data)
+        path.write_text(text, encoding="utf-8")
+        return path
+
+    def scan(self, titles=True):
+        return collect_local_full(days=7, home_dir=self.home, include_titles=titles,
+                                  machine={"id": "test", "label": "Test", "icon": "linux"})
+
+    def test_tiers_and_title_chain(self):
+        self.assertEqual(normalize_service_tier("standard", "ultra-fast"), "ultrafast")
+        self.assertEqual(normalize_service_tier("priority"), "fast")
+        self.assertEqual(normalize_service_tier("unknown"), "standard")
+        for model, tier, mult in (("claude-opus-4-6-snapshot", "fast", 6),
+                                  ("claude-sonnet-4-6", "fast", 1),
+                                  ("gpt-5.4", "fast", 2), ("gpt-5.4", "flex", 0.5),
+                                  ("gemini-3-flash", "batch", 0.5)):
+            costs = compute_cost(dict(model=model, service_tier=tier, input_uncached=1000000,
+                                      cache_read=1000000, reasoning=10000), self.pricing["models"])
+            self.assertEqual(costs["tier_multiplier"], mult)
+            self.assertAlmostEqual(costs["cost_base"] * mult, costs["cost_total"])
+            self.assertAlmostEqual(costs["cost_total"] - costs["cost_base"], costs["cost_tier_extra"])
+        costs = compute_cost(dict(model="future", service_tier="fast", output=1), {})
+        self.assertFalse(costs["priced"])
+        self.assertEqual(costs["cost_base"], 0)
+        sessions = {}
+        register_session(sessions, "a", "Codex CLI", "Top", parent_sid="b", title_priority=3)
+        register_session(sessions, "a", "Codex CLI", "Fallback")
+        register_session(sessions, "b", "Codex CLI", parent_sid="a")
+        result = session_chain(sessions, ["b"])
+        self.assertEqual(len(result), 2)
+        self.assertEqual(result[0]["title"], "Top")
+        self.assertNotIn("title_priority", result[0])
+
+    def claude(self, name, **kw):
+        return dict(sessionId=name, requestId=name, timestamp=self.now, message={
+            "model": "claude-opus-4-6", "id": name, "usage": {"speed": "fast", "output_tokens": 10}}, **kw)
+
+    def test_claude_desktop_index_late_titles_subagents_and_cowork(self):
+        d = "Library/Application Support/Claude/"
+        p = ".claude/projects/sample/"
+        self.write(d + "claude-code-sessions/a/b/thread.json",
+                   dict(cliSessionId="root", cwd="/work", title="Desktop rename", lastActivityAt=self.now + 100))
+        self.write(p + "root.jsonl", [self.claude("root"), dict(type="custom-title", customTitle="Old")])
+        self.write(p + "root/subagents/review.jsonl", [self.claude("review"), dict(type="agent-name", agentName="Reviewer")])
+        self.write(p + "sessions-index.json", {"entries": [{"sessionId": "index", "summary": "Indexed", "projectPath": "/repo"}]})
+        self.write(p + "index.jsonl", [dict(type="user", message=dict(content="prompt")), self.claude("index", promptSource="sdk")])
+        for kind, key in (("custom-title", "customTitle"), ("ai-title", "aiTitle"), ("summary", "summary")):
+            self.write(p + kind + ".jsonl", [self.claude(kind, entrypoint="cli")] + [{}] * 90 +
+                       [{"type": kind, key: "Stale"}, {"type": kind, key: "New " + key}])
+        cowork = self.claude("separate")
+        cowork["_audit_timestamp"] = cowork.pop("timestamp")
+        dup = self.claude("root")
+        dup["request_id"] = dup.pop("requestId")
+        self.write(d + "local-agent-mode-sessions/room/audit.jsonl", [dup, cowork, cowork])
+        data = self.scan()
+        self.assertEqual(data["notes"], [])
+        self.assertEqual(sum(e["calls"] for e in data["events"]), 7)
+        self.assertEqual({e["service_tier"] for e in data["events"]}, {"fast"})
+        meta = {s["title"]: s for s in data["sessions"]}
+        self.assertEqual(meta["Reviewer"]["parent_sid"], meta["Desktop rename"]["sid"])
+        self.assertEqual(meta["Reviewer"]["tool"], "Claude App")
+        self.assertEqual(meta["Desktop rename"]["cwd"], "/work")
+        self.assertEqual(meta["Indexed"]["tool"], "Claude SDK")
+        self.assertEqual(meta["Indexed"]["cwd"], "/repo")
+        for field in ("customTitle", "aiTitle", "summary"):
+            self.assertEqual(meta["New " + field]["tool"], "Claude Code CLI")
+        self.assertEqual(sum(e["account"] == "Cowork" for e in data["events"]), 1)
+        hidden = self.scan(False)
+        self.assertTrue(all(not m["cwd"] and not m["title"] for m in hidden["sessions"]))
+        self.assertEqual({m["sid"]: m["parent_sid"] for m in hidden["sessions"]},
+                         {m["sid"]: m["parent_sid"] for m in data["sessions"]})
+        self.assertNotIn("review", json.dumps(hidden))
+
+    def test_claude_prompt_guard_and_io_error(self):
+        rows = [dict(type="user", isMeta=True, message=dict(content="ignored")),
+                dict(type="user", message=dict(content="<command-name>status</command-name>")),
+                dict(type="user", message=dict(content="<local-command-stdout>secret")),
+                dict(type="user", message=dict(content=[{"type": "text", "text": "A  useful\nprompt"}])),
+                self.claude("id", turnOrigin="sdk")]
+        self.write(".claude/projects/p/id.jsonl", rows)
+        session = self.scan()["sessions"][0]
+        self.assertEqual(session["title"], "A useful prompt")
+        self.assertEqual(session["tool"], "Claude SDK")
+        with mock.patch("os.listdir", side_effect=OSError("interrupted")):
+            self.assertTrue(any(n.startswith("collector_error:") for n in self.scan()["notes"]))
+
+    def usage(self, count, last=None):
+        info = {}
+        for key, value in (("total_token_usage", count), ("last_token_usage", last)):
+            if value is not None:
+                info[key] = dict(input_tokens=value * 100, cached_input_tokens=value * 60,
+                                 cache_write_input_tokens=value * 10, output_tokens=value)
+        return dict(type="event_msg", timestamp=self.now, payload=dict(type="token_count", info=info))
+
+    def test_codex_archive_names_parent_chain_and_tier_reset(self):
+        self.write(".codex/session_index.jsonl", [
+            dict(id="top", thread_name="Before", updated_at=self.now - 5),
+            dict(id="top", thread_name="Renamed", updated_at=self.now),
+            dict(id="top", thread_name="Stale", updated_at=self.now - 2)])
+        with contextlib.closing(sqlite3.connect(self.home / ".codex/state_1.sqlite")) as db:
+            db.executescript("""
+              CREATE TABLE threads (id TEXT, name TEXT, title TEXT, cwd TEXT, parent_thread_id TEXT,
+                                    attached_thread_parent_id TEXT, agent_nickname TEXT, agent_role TEXT, originator TEXT);
+              INSERT INTO threads VALUES('top','Old','Prompt','/project','','','','','Codex Desktop');
+              INSERT INTO threads VALUES('parent','Named','Prompt','','','top','','','');
+              INSERT INTO threads VALUES('leaf','','','','parent','','Runner','','');
+            """)
+        rows = [dict(type="session_meta", payload=dict(id="leaf", service_tier="priority", model="gpt-5.4")),
+                self.usage(20, 2), self.usage(20, 2),
+                dict(type="event_msg", payload=dict(type="thread_settings_applied",
+                                                    thread_settings=dict(service_tier=None))),
+                self.usage(23, 3), self.usage(None, 1)]
+        self.write(".codex/archived_sessions/thread.jsonl", rows)
+        data = self.scan()
+        self.assertEqual(data["notes"], [])
+        self.assertEqual(len(data["events"]), 2)
+        self.assertEqual(sum(e["calls"] for e in data["events"]), 3)
+        self.assertEqual({e["service_tier"]: e["input_uncached"] for e in data["events"]},
+                         {"fast": 60, "standard": 120})
+        names = {s["title"]: s for s in data["sessions"]}
+        self.assertEqual(names["Renamed"]["cwd"], "/project")
+        self.assertEqual(names["Runner"]["parent_sid"], names["Named"]["sid"])
+        self.assertEqual(names["Named"]["parent_sid"], names["Renamed"]["sid"])
+        self.assertEqual({e["tool"] for e in data["events"]}, {"Codex App"})
+        hidden = self.scan(False)
+        self.assertNotIn("Renamed", json.dumps(hidden))
+        self.assertNotIn("/project", json.dumps(hidden))
+        self.assertEqual(sum(bool(s["parent_sid"]) for s in hidden["sessions"]), 2)
+
+    def test_codex_zstd_missing_bad_and_valid(self):
+        fp = self.write(".codex/sessions/one.jsonl.zst", [])
+        with mock.patch("shutil.which", return_value=None):
+            self.assertTrue(self.scan()["notes"][0].startswith("collector_error:codex-zstd"))
+        if shutil.which("zstd"):
+            fp.write_bytes(b"invalid archive")
+            self.assertTrue(self.scan()["notes"][0].startswith("collector_error:codex-zstd"))
+            for i in range(3):
+                rows = [dict(type="session_meta", payload=dict(id=str(i), originator="codex_exec")), self.usage(1)]
+                path = self.write(".codex/sessions/" + str(i) + ".jsonl", rows)
+                dest = fp if i == 0 else path.with_suffix(".jsonl.zst")
+                dest.write_bytes(subprocess.check_output(["zstd", "-qc", str(path)]))
+                path.unlink()
+            data = self.scan()
+            self.assertEqual(data["notes"], [])
+            self.assertEqual(len(data["events"]), 3)
+            self.assertEqual({e["tool"] for e in data["events"]}, {"Codex Exec"})
+
+    def test_push_segment_boundaries_and_safety(self):
+        args = cli.build_parser().parse_args(["push", "--days", "62", "--token", "test", "--no-titles",
+                                              "--url", "https://example.com"])
+        data = self.scan()
+        first = datetime.datetime.now(LOCAL_TZ).replace(hour=0, minute=0, second=0, microsecond=0)
+        data.update(min_date=first.date().isoformat(), min_ts=int(first.timestamp()),
+                    sessions=[dict(sid="a", parent_sid=""), dict(sid="b", parent_sid="a")])
+        for offset in (0, 29, 30, 60):
+            day = first + datetime.timedelta(days=offset)
+            data["events"].append(dict(ts=int(day.timestamp()), sid="b"))
+            data["records"].append(dict(date=day.date().isoformat(), sids=["b"]))
+        for note in ("", "permission_denied:test", "collector_error:test"):
+            data["notes"] = [note] if note else []
+            with mock.patch("cli.collect_local_full", return_value=data) as scan, mock.patch("urllib.request.urlopen") as post, \
+                    contextlib.redirect_stderr(io.StringIO()) as stderr, contextlib.redirect_stdout(io.StringIO()):
+                post.return_value.__enter__.return_value.read.return_value = b"{}"
+                cli.cmd_push(args)
+            self.assertFalse(scan.call_args.kwargs["include_titles"])
+            chunks = [json.loads(gzip.decompress(call.args[0].data)) for call in post.call_args_list]
+            self.assertEqual([len(c["events"]) for c in chunks], [2, 1, 1])
+            self.assertTrue(all(len(c["sessions"]) == 2 for c in chunks))
+            if note:
+                self.assertIn("WARNING", stderr.getvalue())
+                for c in chunks:
+                    self.assertFalse(set(c) & {"min_date", "max_date", "min_ts", "max_ts"})
+            else:
+                self.assertEqual(chunks[0]["max_ts"] + 1, chunks[1]["min_ts"])
+                self.assertEqual(chunks[1]["min_date"], data["records"][2]["date"])
+        data["events"] = [data["events"][0]] * 45001
+        self.assertEqual(len(list(cli._push_chunks(data, 32, False))), 2)
+
+    def test_demo_live_http_api(self):
+        args = cli.build_parser().parse_args(["serve", "--demo", "--days", "14"])
+        doc = cli._load_or_collect(args, self.pricing)
+        events = doc["events"]
+        self.assertEqual(len({e["tool"] for e in events}), 8)
+        self.assertEqual({e["service_tier"] for e in events}, set(self.pricing["service_tiers"]))
+        self.assertTrue(0.07 < sum(e["service_tier"] == "fast" for e in events) / len(events) < 0.13)
+        self.assertEqual(sum(e["calls"] for e in events), sum(r["calls"] for r in doc["records"]))
+        server = cli._make_server(doc, None, "127.0.0.1", 0)
+        self.addCleanup(server.server_close)
+        thread = threading.Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        self.addCleanup(thread.join)
+        self.addCleanup(server.shutdown)
+
+        def get(route, post=False):
+            url = f"http://127.0.0.1:{server.server_port}/api/{route}"
+            with urllib.request.urlopen(url, data=b"" if post else None, timeout=5) as response:
+                return json.load(response)
+
+        self.assertTrue(get("health")["ok"] and get("refresh", True)["ok"])
+        usage = get("usage?days=7")
+        self.assertTrue(usage["has_event_store"])
+        self.assertEqual(len(usage["dates"]), 7)
+        self.assertNotIn("sessions", usage)
+        end = usage["max_event_ts"]
+        window = f"start_ts={end - 10800}&end_ts={end}"
+        recent = get("range?" + window)
+        self.assertEqual(recent["bucket_sec"], 900)
+        scrub = get("scrubber?bins=48&" + window)
+        self.assertEqual(len(scrub["bins"]), 48)
+        calls = get("calls?sort=cost_desc&limit=2&" + window)
+        self.assertGreater(calls["total_calls"], 10)
+        self.assertEqual(calls["total_tokens"], sum(b["tokens"] for b in scrub["bins"]))
+        self.assertEqual(calls["total_tokens"], sum(r["total_tokens"] for r in recent["records"]))
+        self.assertGreaterEqual(calls["items"][0]["cost_total"], calls["items"][1]["cost_total"])
+        self.assertEqual(get("calls?cursor=" + calls["next_cursor"])["offset"], 2)
+        tasks = get("tasks?q=SQLite&" + window)
+        task = next(t for t in tasks["items"] if t["subagent_count"] == 3)
+        logged = get("calls?root_sid=" + task["root_sid"] + "&" + window)
+        self.assertEqual(task["service_tiers"], sorted({e["service_tier"] for e in logged["items"]}))
+        self.assertEqual(logged["total_tokens"], task["total_tokens"])
+        self.assertEqual(logged["total_cost"], task["cost_total"])
+        for invalid in ("range?start=bad", "calls?limit=0", "tasks?cursor=-1", "calls?tier=invalid",
+                        "calls?cursor=1&offset=1", "scrubber?bins=10000", "calls?sort=invalid"):
+            with self.assertRaises(urllib.error.HTTPError) as cm:
+                get(invalid)
+            self.assertEqual(cm.exception.code, 400)
+            cm.exception.close()
+
+    def test_local_api_no_titles_and_daily_fallback(self):
+        self.write(".gemini/chats/session-1.json", dict(
+            sessionId="original", title="Hidden", cwd="/work", messages=[
+                dict(timestamp=self.now, service_tier="flex", tokens=dict(input=120, output=40))]))
+        self.write(".local/share/opencode/storage/message/s/one.json", dict(
+            sessionID="original", title="Hidden", cwd="/work", service_tier="batch",
+            timestamp=self.now, modelID="deepseek-chat", tokens=dict(input=17, output=2)))
+        args = cli.build_parser().parse_args(["serve", "--no-titles"])
+        with mock.patch("os.path.expanduser", return_value=str(self.home)):
+            doc = cli._load_or_collect(args, self.pricing)
+        self.assertEqual({e["service_tier"] for e in doc["events"]}, {"flex", "batch"})
+        self.assertTrue(all(s["title"] == s["cwd"] == "" for s in doc["sessions"]))
+        self.assertNotIn("original", json.dumps(doc["events"]))
+        api = cli.MemoryAPI(doc)
+        self.assertEqual(api.query("calls", "model=deepseek-chat&tier=batch")["total_tokens"], 19)
+        self.assertEqual(api.query("tasks")["total_calls"], 2)
+        daily = cli.MemoryAPI(api.query("usage"))
+        self.assertFalse(daily.query("usage")["has_event_store"])
+        self.assertEqual(daily.query("range")["source"], "daily_fallback")
+        self.assertEqual(sum(b["tokens"] for b in daily.query("scrubber")["bins"]), 179)
+        self.assertFalse(daily.query("range", f"start={self.now}&end={self.now}")["records"])
+
+    def test_memory_api_cycles_and_rounding(self):
+        data = self.scan()
+        machines = [data["meta"]]
+        doc = build_dashboard_document([], machines, self.pricing)
+        doc["sessions"] = [dict(sid="a", parent_sid="b"), dict(sid="b", parent_sid="a")]
+        doc["events"] = [dict(machine="test", machine_label="Test", sid=sid, ts=self.now, tool="Codex App",
+                              account="default", model="gpt-5.4", family="GPT", effort="high", effort_raw="high",
+                              service_tier="standard", calls=1, input_uncached=1, cache_read=0, cache_write_5m=0,
+                              cache_write_1h=0, output=0, reasoning=0) for sid in ("b", "a")]
+        api = cli.MemoryAPI(doc)
+        calls = api.query("calls", "root_sid=a&sort=cost_desc")
+        self.assertEqual(calls["total_cost"], 0.000005)
+        self.assertEqual(calls["items"][0]["cost_total"], 0.000003)
+        task = api.query("tasks")["items"][0]
+        self.assertEqual(task["root_sid"], "a")
+        self.assertEqual(task["cost_total"], calls["total_cost"])
+        self.assertEqual(task["subagent_share"], 0.5)
+
+    def test_corrupt_files_do_not_clear_other_collectors(self):
+        self.write(".codex/sessions/a.jsonl", [dict(type="session_meta", payload={"id": "ok"}), self.usage(1)])
+        self.write(".codex/sessions/b.jsonl", []).write_bytes(b"broken json")
+        self.write(".claude/projects/log.jsonl", [self.claude("ok")])
+        self.write(".gemini/chats/session-bad.json", {}).write_bytes(b"{")
+        data = self.scan()
+        self.assertEqual({e["tool"] for e in data["events"]}, {"Codex CLI", "Claude Code CLI"})
+        self.assertEqual(len(data["notes"]), 2)
+        self.assertTrue(all(n.startswith("collector_error:") for n in data["notes"]))
+        self.assertNotIn(str(self.home), json.dumps(data))
+
+    def test_export_protects_unrelated_directories(self):
+        other = self.write("existing/file.json", {"preserve": True})
+        for out in (other.parent, Path(cli.WEB_DIR) / "nested"):
+            args = cli.build_parser().parse_args(["export", "--demo", "--days", "1", "--out", str(out)])
+            with self.assertRaises(ValueError):
+                cli.cmd_export(args)
+        self.assertTrue(other.is_file())
+
+    def test_static_export_allowlist_and_no_titles(self):
+        marker = "private-example-value"
+        args = cli.build_parser().parse_args(["serve", "--demo", "--days", "1", "--no-titles"])
+        doc = cli._load_or_collect(args, self.pricing)
+        self.assertTrue(all(not s["title"] and not s["cwd"] for s in doc["sessions"]))
+        doc.update(prompt=marker, extra=marker, pricing={"note": marker})
+        doc["sessions"][0].update(title=marker, cwd="/work/" + marker)
+        doc["machines"][0].update(notes=[marker], label=marker)
+        doc["records"][0].update(title=marker, cwd=marker, effort_raw=marker, account=marker, model=marker)
+        src = self.write("in.json", doc)
+        out = self.home / "dist"
+        args = cli.build_parser().parse_args(["export", "--input", str(src), "--out", str(out)])
+        with contextlib.redirect_stdout(io.StringIO()):
+            cli.cmd_export(args)
+        self.assertIn('data-static="true"', (out / "index.html").read_text(encoding="utf-8"))
+        raw = (out / "data/usage.json").read_text(encoding="utf-8")
+        self.assertNotIn(marker, raw)
+        self.assertFalse(json.loads(raw)["has_event_store"])
+        self.assertFalse(set(json.loads(raw)) & {"events", "sessions"})
 
 
 if __name__ == "__main__":
